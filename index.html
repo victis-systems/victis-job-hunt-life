@@ -133,6 +133,7 @@
 
   var KEY = "jobHuntLife.v1";
   var BRAIN = "https://systems-api.victis.systems/api";
+  var BRAIN_WAIT = 90000;
   var Docs = window.JobDocs, Help = window.JobHelp;
 
   var STATUSES = [
@@ -163,7 +164,13 @@
     d.setDate(d.getDate() + n);
     return dateStr(d);
   }
-  function isDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || "")); }
+  function isDate(s) {
+    // A real calendar day only: "2026-13-45" from a hand-edited backup is no date (it showed as "undefined 45").
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ""));
+    if (!m) return false;
+    var d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return d.getMonth() === +m[2] - 1 && d.getDate() === +m[3];
+  }
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   function niceDate(ymd) {
@@ -183,7 +190,12 @@
     return Math.round((new Date(+p[0], +p[1] - 1, +p[2]) - new Date(+t[0], +t[1] - 1, +t[2])) / 86400000);
   }
   function clean(s) { return String(s === undefined || s === null ? "" : s).trim(); }
-  function fileSafe(s) { return clean(s).replace(/[^A-Za-z0-9 _-]+/g, "").replace(/\s+/g, "-").slice(0, 40) || "file"; }
+  function fileSafe(s) {
+    // José becomes Jose in the file name, not Jos.
+    s = clean(s);
+    if (s.normalize) s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return s.replace(/[^A-Za-z0-9 _-]+/g, "").replace(/\s+/g, "-").slice(0, 40) || "file";
+  }
 
   // ---- Data ----------------------------------------------------------------------------------------------
   function fresh() {
@@ -203,36 +215,76 @@
     try { d = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { d = null; }
     return normalize(d);
   }
+  /** Words stay words: a number becomes text, anything else that isn't text (an object, true) is dropped. */
+  function textFields(o, keys) {
+    keys.forEach(function (k) {
+      if (o[k] !== undefined && o[k] !== null && typeof o[k] !== "string") o[k] = typeof o[k] === "number" ? String(o[k]) : "";
+    });
+  }
+  function objects(list) { return Array.isArray(list) ? list.filter(function (x) { return x && typeof x === "object" && !Array.isArray(x); }) : []; }
   /** Fills in anything missing, so an older or hand-made backup still opens. */
   function normalize(d) {
     var f = fresh();
     if (!d || typeof d !== "object") return f;
-    d.jobs = Array.isArray(d.jobs) ? d.jobs.filter(function (j) { return j && typeof j === "object"; }) : [];
-    d.letters = Array.isArray(d.letters) ? d.letters.filter(function (l) { return l && typeof l === "object"; }) : [];
+    // A backup made by hand, by another app or cut short must still open: wrong types here used to stop a screen
+    // from drawing (a phone number saved as a number, a skill saved as null, two jobs with the same id).
+    d.jobs = objects(d.jobs);
+    d.letters = objects(d.letters);
     d.profile = Object.assign(f.profile, d.profile && typeof d.profile === "object" ? d.profile : {});
-    ["jobs", "skills", "certs", "education", "volunteer"].forEach(function (k) { if (!Array.isArray(d.profile[k])) d.profile[k] = []; });
+    ["jobs", "education", "volunteer"].forEach(function (k) { d.profile[k] = objects(d.profile[k]); });
+    ["skills", "certs"].forEach(function (k) {
+      d.profile[k] = (Array.isArray(d.profile[k]) ? d.profile[k] : [])
+        .filter(function (x) { return typeof x === "string" || typeof x === "number"; }).map(function (x) { return String(x).trim(); }).filter(Boolean);
+    });
+    textFields(d.profile, ["name", "phone", "email", "city", "headline", "summary", "languages", "references"]);
+    d.profile.jobs.forEach(function (j) { textFields(j, ["title", "employer", "city", "start", "end", "duties"]); });
+    d.profile.education.forEach(function (e) { textFields(e, ["what", "school", "year"]); });
+    d.profile.volunteer.forEach(function (v) { textFields(v, ["what", "when", "duties"]); });
     d.settings = Object.assign(f.settings, d.settings && typeof d.settings === "object" ? d.settings : {});
-    if (!Docs.TEMPLATES[d.settings.template]) d.settings.template = "clear";
+    if (!Object.prototype.hasOwnProperty.call(Docs.TEMPLATES, d.settings.template)) d.settings.template = "clear";
+    if (typeof d.settings.aiKey !== "string" || !d.settings.aiKey) d.settings.aiKey = null;
+    var seen = {};
+    function ownId(x) {
+      x.id = typeof x.id === "number" ? String(x.id) : x.id;
+      if (!x.id || typeof x.id !== "string" || seen[x.id]) x.id = uid();
+      seen[x.id] = true;
+    }
     d.jobs.forEach(function (j) {
-      if (!j.id) j.id = uid();
+      ownId(j);
       if (!STATUSES.some(function (s) { return s.id === j.status; })) j.status = "applied";
-      if (!Array.isArray(j.history)) j.history = [];
+      textFields(j, ["company", "role", "where", "applied", "contactName", "contactPhone", "contactEmail", "pay", "followUp", "interviewDate", "interviewTime", "notes"]);
+      j.history = objects(j.history);
+      j.history.forEach(function (h) { textFields(h, ["date", "text"]); });
       if (!Array.isArray(j.prep)) j.prep = [];
     });
-    d.letters.forEach(function (l) { if (!l.id) l.id = uid(); });
+    d.letters.forEach(function (l) {
+      ownId(l);
+      textFields(l, ["company", "role", "to", "date", "body", "jobId"]);
+    });
     d.v = 1;
     return d;
   }
   var data = load();
+  var SAVE_FAILED = "Couldn't save. Your phone may be out of space.";
+  var saveFailed = false;
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify(data));
       return true;
     } catch (e) {
-      toast("Couldn't save. Your phone may be out of space.");
+      toast(SAVE_FAILED);
+      // Keep this message up: a "Saved" toast right after it would say the opposite of what happened.
+      saveFailed = true;
+      setTimeout(function () { saveFailed = false; }, 0);
       return false;
     }
   }
+  // Another tab of the web app saved: take its data, so this tab's next save doesn't write over it.
+  window.addEventListener("storage", function (e) {
+    if (e.key !== KEY && e.key !== null) return;
+    data = load();
+    render();
+  });
   var saveTimer = null;
   function saveSoon() {
     clearTimeout(saveTimer);
@@ -285,6 +337,7 @@
 
   var toastTimer = null;
   function toast(text) {
+    if (saveFailed && text !== SAVE_FAILED) return;
     var el = document.getElementById("toast");
     if (!el) {
       el = document.createElement("div");
@@ -816,16 +869,31 @@
     var headers = {};
     if (data.settings.aiKey) headers.Authorization = "Key " + data.settings.aiKey;
     if (body !== undefined) headers["Content-Type"] = "application/json";
-    return fetch(BRAIN + path, { method: method, headers: headers, body: body === undefined ? undefined : JSON.stringify(body) })
-      .then(function (res) {
-        return res.text().then(function (t) {
-          var j = null;
-          try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
-          return { status: res.status, body: j || {} };
+    // On patchy data a request can hang with no answer; give up after a while so the buttons work again.
+    return new Promise(function (resolve) {
+      var done = false;
+      var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+      function finish(r) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(r);
+      }
+      var timer = setTimeout(function () {
+        try { if (ctrl) ctrl.abort(); } catch (e) {}
+        finish({ status: 0, body: { error: "The writing helper took too long to answer. Check your connection and try again. Everything else works offline." } });
+      }, BRAIN_WAIT);
+      fetch(BRAIN + path, { method: method, headers: headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctrl ? ctrl.signal : undefined })
+        .then(function (res) {
+          return res.text().then(function (t) {
+            var j = null;
+            try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+            finish({ status: res.status, body: j && typeof j === "object" ? j : {} });
+          });
+        }).catch(function () {
+          finish({ status: 0, body: { error: "Couldn't reach the writing helper. Check your connection. Everything else works offline." } });
         });
-      }, function () {
-        return { status: 0, body: { error: "Couldn't reach the writing helper. Check your connection. Everything else works offline." } };
-      });
+    });
   }
   function ensureKey() {
     if (data.settings.aiKey) return Promise.resolve(true);
@@ -857,6 +925,43 @@
     };
   }
 
+  /**
+   * The person's name, phone, email and city never leave the phone, even when they are inside the words being
+   * polished (a letter ends with the name). They go out as placeholders and are put back in the new wording.
+   */
+  function privateWords() {
+    var p = data.profile, out = [];
+    function add(v, tag, exact) { v = clean(v); if (v.length >= 2) out.push({ v: v, tag: tag, exact: exact }); }
+    add(p.name, "[my name]");
+    add(p.email, "[my email]");
+    add(p.phone, "[my phone]");
+    add(p.city, "[my city]");
+    clean(p.name).split(/\s+/).forEach(function (w, i) { add(w, "[my name " + (i + 1) + "]", true); });
+    return out.sort(function (a, b) { return b.v.length - a.v.length; });
+  }
+  function hideWord(text, w) {
+    var safe = w.v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    try {
+      // Whole words only, so a name like "Ann" doesn't touch "Annual".
+      return text.replace(new RegExp("(^|[^\\p{L}\\p{N}])(" + safe + ")(?=$|[^\\p{L}\\p{N}])", w.exact ? "gu" : "giu"), function (m, pre) { return pre + w.tag; });
+    } catch (e) {
+      return text.split(w.v).join(w.tag);
+    }
+  }
+  function hidePrivate(v, words) {
+    if (typeof v === "string") return words.reduce(hideWord, v);
+    if (Array.isArray(v)) return v.map(function (x) { return hidePrivate(x, words); });
+    if (v && typeof v === "object") {
+      var o = {};
+      Object.keys(v).forEach(function (k) { o[k] = k === "task" || k === "kind" ? v[k] : hidePrivate(v[k], words); });
+      return o;
+    }
+    return v;
+  }
+  function showPrivate(text, words) {
+    return words.reduce(function (t, w) { return t.split(w.tag).join(w.v); }, text);
+  }
+
   var CONSENT_TEXT = {
     polish: "the words in that box",
     letter: "the job title and company, the job posting if you paste one, and the work history, skills, school and certificates from your resume",
@@ -880,19 +985,21 @@
     busy.ai = job.act;
     flash = null;
     render();
+    var words = privateWords();
     ensureKey().then(function () {
-      return brain("POST", "/ai/job.write", { input: job.input });
+      return brain("POST", "/ai/job.write", { input: hidePrivate(job.input, words) });
     }).then(function (r) {
       busy.ai = null;
       if (typeof r.body.balance === "number") { data.settings.balance = r.body.balance; save(); }
-      if (r.status === 200 && r.body.ok && clean(r.body.reply)) {
-        sheet = { kind: "ai-result", text: clean(r.body.reply).replace(/ \(answer cut short\)$/, ""), job: job };
+      var reply = typeof r.body.reply === "string" ? r.body.reply : "";
+      if (r.status === 200 && r.body.ok && clean(reply)) {
+        sheet = { kind: "ai-result", text: showPrivate(clean(reply).replace(/ \(answer cut short\)$/, ""), words), job: job };
         render();
         return;
       }
-      var msg = r.status === 200 ? r.body.reply || "Nothing came back. You weren't charged."
+      var msg = r.status === 200 ? clean(reply) || "Nothing came back. You weren't charged."
         : r.status === 402 ? "You're out of AI credits. Add a block code in More."
-        : r.body.error || "The writing helper didn't work this time. You weren't charged.";
+        : (typeof r.body.error === "string" && r.body.error) || "The writing helper didn't work this time. You weren't charged.";
       flash = { place: job.place, kind: "error", text: msg, toMore: r.status === 402 };
       render();
     }, function (err) {
@@ -1309,8 +1416,10 @@
       case "polish-letter":
         l = findLetter(view.id);
         if (!l || !clean(l.body)) { toast("Write the letter first, or pick a starter."); break; }
-        askAi({ act: act, task: "polish", place: "ai-letter", input: { task: "polish", kind: "letter", role: clean(l.role), company: clean(l.company), text: clean(l.body).slice(0, 6000) },
-          onDone: function (text) { var x = findLetter(view.id); if (x) { x.body = text; x.updated = Date.now(); save(); } } });
+        (function (lid) {
+          askAi({ act: act, task: "polish", place: "ai-letter", input: { task: "polish", kind: "letter", role: clean(l.role), company: clean(l.company), text: clean(l.body).slice(0, 6000) },
+            onDone: function (text) { var x = findLetter(lid); if (x) { x.body = text; x.updated = Date.now(); save(); } } });
+        })(l.id);
         break;
       case "letter-draft":
         if (!data.settings.aiKey) { askAi({ place: "ai-letter", task: "letter" }); break; }
@@ -1322,11 +1431,12 @@
           var x = findLetter(view.id);
           if (!x) return;
           var posting = clean(val("ai-posting")).slice(0, 6000);
+          var lid = x.id;
           sheet = null;
           askAi({ act: "letter-draft", task: "letter", place: "ai-letter",
             input: { task: "letter", company: clean(x.company), role: clean(x.role), posting: posting, background: background() },
             onDone: function (text) {
-              var y = findLetter(view.id);
+              var y = findLetter(lid);
               if (!y) return;
               var name = clean(data.profile.name);
               text = text.replace(/\s+$/, "");
@@ -1383,11 +1493,17 @@
       case "export": exportBackup(); break;
       case "import": var f = document.getElementById("f-import"); if (f) f.click(); break;
       case "restore-yes":
+        var before = data;
         data = normalize(sheet.data);
         delete data.app;
         delete data.savedAt;
-        save();
         sheet = null;
+        if (!save()) {
+          // Nothing was written, so the phone still has what it had: show that, not a backup that's gone on restart.
+          data = before;
+          render();
+          break;
+        }
         setTab("jobs");
         toast("Restored");
         break;
