@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Job Hunt Life: a briefcase. Same shapes as scripts/make-icons.mjs, inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Handle -->
+    <path
+        android:fillColor="#EEF2F7"
+        android:pathData="M44,43 L44,36 A4,4 0 0 1 48,32 L60,32 A4,4 0 0 1 64,36 L64,43 L60,43 L60,37.5 A1.5,1.5 0 0 0 58.5,36 L49.5,36 A1.5,1.5 0 0 0 48,37.5 L48,43 Z" />
+    <!-- Case -->
+    <path
+        android:fillColor="#5CC8A8"
+        android:pathData="M30,42 L78,42 A4,4 0 0 1 82,46 L82,74 A4,4 0 0 1 78,78 L30,78 A4,4 0 0 1 26,74 L26,46 A4,4 0 0 1 30,42 Z" />
+    <!-- Band -->
+    <path
+        android:fillColor="#2F9E7F"
+        android:pathData="M26,55 L82,55 L82,58 L26,58 Z" />
+    <!-- Clasp -->
+    <path
+        android:fillColor="#FFCF70"
+        android:pathData="M51,52 L57,52 A2,2 0 0 1 59,54 L59,59 A2,2 0 0 1 57,61 L51,61 A2,2 0 0 1 49,59 L49,54 A2,2 0 0 1 51,52 Z" />
+</vector>

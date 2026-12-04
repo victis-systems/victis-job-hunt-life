@@ -1,0 +1,43 @@
+Find work, keep track of every application, and walk in with a resume you're proud of, all offline and private.
+
+Job Hunt Life is a free app for anyone looking for a better job, especially hourly and entry-level work. You don't need a computer or a word editor. Everything works on your phone, even with no data.
+
+NO TRACKING
+
+There's no account to make, no ads and no analytics. What you type stays on your phone. Victis can't see it, and no one else can either.
+
+WORKS WITHOUT INTERNET
+
+Tracking jobs, making your resume, writing cover letters and saving files all work with no connection. Only the optional writing helper goes online, and only when you tap it.
+
+WHAT YOU DO IN IT
+
+• Add each job you apply for: the company, the job, the date and who to talk to.
+• See where each one stands: Applied, Heard back, Interview, Offer or No.
+• Get a follow-up date a week after you apply, and see who to follow up with today.
+• Call, text or email your contact with one tap.
+• Get ready for an interview with a short checklist.
+• Make a resume by filling in simple forms once. Tap starter lines for common jobs, or for when you have no paid work yet.
+• Pick one of three clean looks and save your resume as a PDF or a Word file.
+• Write a cover letter from three starters that fill in your name, the job and the company.
+• Watch short videos on interviews and resumes (they open in your browser).
+• Save a backup file, then copy it to a computer or a memory card.
+
+WHAT MAKES IT DIFFERENT
+
+Based on a search of F-Droid's public library on 12/4/2026, we found no other app that tracks your job applications, with where each one stands, follow-up dates, your contact and an interview checklist, and also builds a resume from simple forms and saves it as both a PDF and a Word file, with cover letters in the same app. Job Hunt Life asks for one permission, internet, used only by the optional writing helper when you tap it. It collects no data, has no account and no tracking, uses no Google services, works with no connection, and runs no background service, so it doesn't drain your battery when it's closed.
+
+NON-FREE NETWORK
+
+The writing helper is optional and paid with AI blocks. It's the only part of the app that goes online, and it never runs until you tap a ✨ button. The app shows you what it will send before the first time.
+
+• What goes to the server: the words you chose to polish (your summary, one job's lines, or a letter). For a letter draft, the job title, the company, the job posting if you paste it, and your work history, skills, school and certificates. It never sends your name, phone, email, city or your list of jobs.
+• Where it goes: the Victis server, which uses the Anthropic API to write the new wording.
+• What comes back: the new wording, and nothing else. You choose to use it or keep yours.
+• Why it's online: the brain behind it took 1.5 years to build, and keeping it on the server stops it being copied.
+
+FREE
+
+Job Hunt Life is free. Tracking, resumes, cover letters, PDF and Word files are all free, with no subscription. Only the optional writing helper uses AI blocks.
+
+Built to help people take the next step toward a better job.

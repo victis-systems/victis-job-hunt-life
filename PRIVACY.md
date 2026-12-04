@@ -1,0 +1,68 @@
+# Job Hunt Life Privacy Policy
+
+Last updated: December 4, 2026
+
+Job Hunt Life is a free Android app from Victis. The short version: what you type stays on your phone. The only time
+anything leaves it is when you tap the optional writing helper, and then only the words you chose.
+
+## What the app keeps
+
+Job Hunt Life saves what you enter so it's there next time:
+
+- The jobs you track: company, job title, dates, status, who to talk to, pay, notes and your interview list
+- Your resume details: name, phone, email, city, work history, skills, certificates, school, volunteer work, languages and references
+- Your cover letters
+- Your settings, and, if you use the writing helper, your AI key and balance
+
+All of this is stored only on your phone, inside the app's own storage. It isn't sent to Victis or anyone else.
+
+## What we don't do
+
+- No account or sign-in.
+- No ads.
+- No analytics, tracking or crash-reporting tools.
+- No Google services.
+- No selling or sharing of your information.
+
+## The writing helper (optional, uses AI blocks)
+
+The writing helper can polish what you wrote or draft a cover letter for one job. It's the only part of the app that
+uses the internet, and it only runs when you tap a ✨ button and have AI blocks.
+
+- **What's sent:** the words you chose to polish (your summary, one job's lines, or a letter), or for a letter draft,
+  the job title, the company, the job posting if you paste it, and your work history, skills, school and certificates.
+- **Never sent:** your name, phone, email, city, or your list of jobs you applied to.
+- **Where it goes:** the Victis server at systems-api.victis.systems, which uses the Anthropic API to write the new
+  wording. It goes there because the brain behind it took 1.5 years to build, and keeping it on the server stops it
+  being copied.
+- **What comes back:** the new wording, nothing else. You choose to use it or keep yours.
+- **What the server keeps:** your AI key's balance and how many credits each request used, under an anonymous key.
+  It doesn't keep your resume or letters.
+
+The app shows this before the first time anything is sent.
+
+## Links you tap
+
+The video links open YouTube in your browser, and the Dollar Donation Club link opens that site. Call, Text and Email
+buttons open your phone's own apps. Once you're on another site or app, its own privacy policy applies.
+
+## The web version
+
+You can also open Job Hunt Life at https://job-hunt-life.victis.systems/ and add it to your home screen. Like any
+website, Cloudflare (which hosts it) sees the request for the app's files, including your IP address. Victis turns on
+no logs or visitor statistics for this site. Your data stays in your browser's storage on your phone. To erase it,
+clear this site's data in your browser's settings.
+
+## Your backups
+
+When you save a backup, a resume or a letter, you choose where the file goes. Victis never receives a copy. A backup
+holds everything you entered and isn't password protected, so keep it somewhere you trust.
+
+## Deleting your data
+
+Use "Delete everything in the app" in More, or clear the app's storage in your phone's settings, or uninstall it. If
+you used the writing helper, "Remove my AI key" in More deletes your key and balance from the server too.
+
+## Changes to this policy
+
+If this policy changes, we'll update this page and the date at the top.

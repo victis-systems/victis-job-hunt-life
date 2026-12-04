@@ -1,0 +1,1424 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Job Hunt Life</title>
+  <meta name="description" content="Keep track of every job you apply for and make a resume and cover letter. Free, offline, no account, no tracking." />
+  <meta name="theme-color" content="#0d1117" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <style>
+    /* System fonts only: nothing is loaded from outside the app. */
+    :root {
+      --bg: #0d1117;
+      --card: #161c26;
+      --card2: #1e2632;
+      --line: #2b3545;
+      --text: #eef2f7;
+      --soft: #b4bfcd;
+      --faint: #8492a6;
+      --accent: #5cc8a8;
+      --accent2: #2f9e7f;
+      --warm: #ffcf70;
+      --danger: #ff8f8f;
+      --radius: 16px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", Ubuntu, sans-serif;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.5 var(--font); }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    a { color: var(--accent); }
+    #app { max-width: 640px; margin: 0 auto; padding: 14px 16px 110px; min-height: 100vh; }
+    h1 { font-size: 25px; margin: 6px 0 4px; }
+    h2 { font-size: 19px; margin: 22px 0 8px; }
+    h3 { font-size: 16px; margin: 14px 0 6px; color: var(--soft); }
+    p { margin: 6px 0 10px; }
+    .soft { color: var(--soft); }
+    .faint { color: var(--faint); font-size: 15px; }
+    .small { font-size: 15px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin: 10px 0; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .spread { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .btn { min-height: 52px; padding: 10px 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--card2); font-weight: 600; }
+    .btn.primary { background: var(--accent2); border-color: transparent; color: #fff; }
+    .btn.big { width: 100%; font-size: 18px; min-height: 60px; }
+    .btn.ghost { background: transparent; }
+    .btn.danger { color: var(--danger); border-color: #5a2b2b; background: transparent; }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { display: block; margin: 14px 0 6px; font-weight: 600; }
+    input[type=text], input[type=tel], input[type=email], input[type=date], input[type=month], input[type=time], textarea, select {
+      width: 100%; min-height: 52px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #0f141c;
+    }
+    textarea { min-height: 120px; resize: vertical; line-height: 1.45; }
+    textarea.tall { min-height: 300px; }
+    input:focus, textarea:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .check { display: flex; gap: 12px; align-items: center; min-height: 52px; margin: 6px 0; font-weight: 500; }
+    .check input { width: 26px; height: 26px; accent-color: var(--accent2); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { min-height: 48px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card2); }
+    .chip.on { background: var(--accent2); border-color: transparent; color: #fff; }
+    .status-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .status-pick .chip { border-radius: 12px; font-weight: 600; }
+    .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 14px; font-weight: 700; color: #0d1117; }
+    .s-applied { background: #9fb4ff; }
+    .s-heard { background: #ffd27a; }
+    .s-interview { background: #6fd6ff; }
+    .s-offer { background: #7ee2a8; }
+    .s-no { background: #c7ced8; }
+    .job { display: block; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin: 10px 0; }
+    .job b { font-size: 18px; }
+    .due { border-color: var(--warm); }
+    .warn { color: var(--warm); font-weight: 600; }
+    .notice { background: #12302a; border: 1px solid #23624f; border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+    .error { background: #3a1b1b; border: 1px solid #6a2e2e; border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+    .back { min-height: 48px; padding: 6px 4px; border: 0; background: none; color: var(--accent); font-weight: 600; }
+    .link { border: 0; background: none; color: var(--accent); padding: 8px 0; min-height: 44px; font-weight: 600; text-align: left; }
+    .section-btn { display: flex; width: 100%; justify-content: space-between; align-items: center; text-align: left; min-height: 64px; padding: 12px 16px; margin: 8px 0; border-radius: var(--radius); border: 1px solid var(--line); background: var(--card); }
+    .section-btn span:last-child { color: var(--faint); font-size: 15px; }
+    .tick { color: var(--accent); font-weight: 700; }
+    nav#tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: #0a0e14; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+    nav#tabs button { flex: 1; min-height: 66px; border: 0; background: none; color: var(--soft); font-size: 15px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+    nav#tabs button .ic { font-size: 22px; line-height: 1; }
+    nav#tabs button.on { color: var(--accent); }
+    .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
+    .sheet { background: var(--card); width: 100%; max-width: 640px; max-height: 88vh; overflow-y: auto; border-radius: 20px 20px 0 0; padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); }
+    .toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: #eef2f7; color: #0d1117; padding: 12px 18px; border-radius: 12px; z-index: 20; font-weight: 600; max-width: 90vw; }
+    .item-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 16px 14px; margin: 12px 0; }
+    .tap-line { display: block; width: 100%; text-align: left; min-height: 52px; padding: 10px 14px; margin: 6px 0; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); }
+    .tap-line.on { border-color: var(--accent); }
+    .paper-wrap { background: #fff; color: #111; border-radius: 6px; padding: 26px 22px; margin: 12px 0; overflow-x: auto; }
+    .paper { line-height: 1.35; }
+    .paper .p-name { font-weight: 700; }
+    .paper .p-contact { color: #333; }
+    .paper .p-head { font-weight: 700; border-bottom: 1px solid #333; margin: 14px 0 6px; padding-bottom: 2px; }
+    .paper.compact .p-head { margin: 8px 0 4px; }
+    .paper .p-para { margin: 0 0 6px; white-space: pre-wrap; }
+    .paper .p-bullet { padding-left: 1.2em; text-indent: -0.9em; }
+    .paper .p-entry { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; }
+    .paper .p-entry span { white-space: nowrap; }
+    .paper .p-sub { color: #444; }
+    .paper .p-space { height: 0.6em; }
+    .stat { text-align: center; padding: 10px 4px; }
+    .stat b { display: block; font-size: 24px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .hist { border-left: 2px solid var(--line); padding-left: 12px; margin: 6px 0; }
+    @media (prefers-reduced-motion: no-preference) { .toast { transition: opacity 0.2s; } }
+  </style>
+</head>
+<body>
+  <div id="app" aria-live="polite">Loading…</div>
+  <nav id="tabs" aria-label="Main"></nav>
+  <script src="docs.js"></script>
+  <script src="help.js"></script>
+  <script>
+/*
+ * Job Hunt Life, a free Victis app.
+ *
+ * Two halves, both offline: a tracker for every job applied to (status, follow-ups, contacts, interviews), and a
+ * resume and cover letter maker for people with no word editor (fill simple forms once, pick a template, save a
+ * PDF or a Word file). Everything is kept on this phone in localStorage. No account, no tracking, no Google.
+ *
+ * The one optional online part is the writing helper: when the person asks, it sends only the words they chose
+ * (or their job history and a pasted job posting, for a letter draft) to the Victis brain at
+ * https://systems-api.victis.systems, paid with AI blocks, and gets new wording back. It never sends their name,
+ * phone, email or city, and nothing else in the app uses the internet.
+ */
+(function () {
+  "use strict";
+
+  var KEY = "jobHuntLife.v1";
+  var BRAIN = "https://systems-api.victis.systems/api";
+  var Docs = window.JobDocs, Help = window.JobHelp;
+
+  var STATUSES = [
+    { id: "applied", name: "Applied" },
+    { id: "heard", name: "Heard back" },
+    { id: "interview", name: "Interview" },
+    { id: "offer", name: "Offer" },
+    { id: "no", name: "No" },
+  ];
+  function statusName(id) {
+    for (var i = 0; i < STATUSES.length; i++) if (STATUSES[i].id === id) return STATUSES[i].name;
+    return "Applied";
+  }
+
+  // ---- Small helpers -------------------------------------------------------------------------------------
+  function esc(s) {
+    return String(s === undefined || s === null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function dateStr(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function today() { return dateStr(new Date()); }
+  function addDays(ymd, n) {
+    var p = String(ymd || today()).split("-");
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    d.setDate(d.getDate() + n);
+    return dateStr(d);
+  }
+  function isDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || "")); }
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  function niceDate(ymd) {
+    if (!isDate(ymd)) return "";
+    var p = ymd.split("-");
+    var s = MONTHS[+p[1] - 1] + " " + +p[2];
+    if (+p[0] !== new Date().getFullYear()) s += ", " + p[0];
+    return s;
+  }
+  function longDate(ymd) {
+    var p = (isDate(ymd) ? ymd : today()).split("-");
+    return MONTHS_LONG[+p[1] - 1] + " " + +p[2] + ", " + p[0];
+  }
+  function daysFromToday(ymd) {
+    if (!isDate(ymd)) return null;
+    var p = ymd.split("-"), t = today().split("-");
+    return Math.round((new Date(+p[0], +p[1] - 1, +p[2]) - new Date(+t[0], +t[1] - 1, +t[2])) / 86400000);
+  }
+  function clean(s) { return String(s === undefined || s === null ? "" : s).trim(); }
+  function fileSafe(s) { return clean(s).replace(/[^A-Za-z0-9 _-]+/g, "").replace(/\s+/g, "-").slice(0, 40) || "file"; }
+
+  // ---- Data ----------------------------------------------------------------------------------------------
+  function fresh() {
+    return {
+      v: 1,
+      jobs: [],
+      letters: [],
+      profile: {
+        name: "", phone: "", email: "", city: "", headline: "", summary: "",
+        jobs: [], skills: [], certs: [], education: [], volunteer: [], languages: "", references: "Available on request",
+      },
+      settings: { template: "clear", aiKey: null, balance: null, aiOk: false },
+    };
+  }
+  function load() {
+    var d = null;
+    try { d = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { d = null; }
+    return normalize(d);
+  }
+  /** Fills in anything missing, so an older or hand-made backup still opens. */
+  function normalize(d) {
+    var f = fresh();
+    if (!d || typeof d !== "object") return f;
+    d.jobs = Array.isArray(d.jobs) ? d.jobs.filter(function (j) { return j && typeof j === "object"; }) : [];
+    d.letters = Array.isArray(d.letters) ? d.letters.filter(function (l) { return l && typeof l === "object"; }) : [];
+    d.profile = Object.assign(f.profile, d.profile && typeof d.profile === "object" ? d.profile : {});
+    ["jobs", "skills", "certs", "education", "volunteer"].forEach(function (k) { if (!Array.isArray(d.profile[k])) d.profile[k] = []; });
+    d.settings = Object.assign(f.settings, d.settings && typeof d.settings === "object" ? d.settings : {});
+    if (!Docs.TEMPLATES[d.settings.template]) d.settings.template = "clear";
+    d.jobs.forEach(function (j) {
+      if (!j.id) j.id = uid();
+      if (!STATUSES.some(function (s) { return s.id === j.status; })) j.status = "applied";
+      if (!Array.isArray(j.history)) j.history = [];
+      if (!Array.isArray(j.prep)) j.prep = [];
+    });
+    d.letters.forEach(function (l) { if (!l.id) l.id = uid(); });
+    d.v = 1;
+    return d;
+  }
+  var data = load();
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(data));
+      return true;
+    } catch (e) {
+      toast("Couldn't save. Your phone may be out of space.");
+      return false;
+    }
+  }
+  var saveTimer = null;
+  function saveSoon() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 300);
+  }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+
+  function findJob(id) { return data.jobs.filter(function (j) { return j.id === id; })[0] || null; }
+  function findLetter(id) { return data.letters.filter(function (l) { return l.id === id; })[0] || null; }
+
+  // ---- View state ----------------------------------------------------------------------------------------
+  var tab = "jobs";
+  var view = { name: "jobs" };
+  var stack = [];
+  var sheet = null;
+  var draft = null;
+  var filter = "all";
+  var busy = {};
+  var flash = null;
+
+  function go(next) {
+    stack.push(view);
+    view = next;
+    flash = null;
+    render();
+    window.scrollTo(0, 0);
+  }
+  function back() {
+    if (sheet) { sheet = null; render(); return true; }
+    if (stack.length) {
+      view = stack.pop();
+      flash = null;
+      render();
+      return true;
+    }
+    if (view.name !== tab) { view = { name: tab }; render(); return true; }
+    return false;
+  }
+  window.__jobHuntBack = back;
+  function setTab(t) {
+    tab = t;
+    view = { name: t };
+    stack = [];
+    sheet = null;
+    draft = null;
+    flash = null;
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  var toastTimer = null;
+  function toast(text) {
+    var el = document.getElementById("toast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "toast";
+      el.className = "toast";
+      el.setAttribute("role", "status");
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.style.opacity = "1";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.style.opacity = "0"; setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 250); }, 2600);
+  }
+  function backBtn(label) { return '<button class="back" data-act="back">‹ ' + esc(label || "Back") + "</button>"; }
+  function flashHtml(place) {
+    if (!flash || flash.place !== place) return "";
+    return '<div class="' + (flash.kind === "error" ? "error" : "notice") + '" role="alert">' + esc(flash.text) + (flash.toMore ? ' <button class="link" data-act="tab" data-tab="more">Open More</button>' : "") + "</div>";
+  }
+  function pill(status) { return '<span class="pill s-' + esc(status) + '">' + esc(statusName(status)) + "</span>"; }
+
+  // ---- Jobs (the tracker) --------------------------------------------------------------------------------
+  function isOpen(j) { return j.status !== "no" && j.status !== "offer"; }
+  function followUpsDue() {
+    return data.jobs.filter(function (j) { var d = daysFromToday(j.followUp); return isOpen(j) && d !== null && d <= 0; })
+      .sort(function (a, b) { return a.followUp < b.followUp ? -1 : 1; });
+  }
+  function sortedJobs() {
+    return data.jobs.slice().sort(function (a, b) {
+      var ao = isOpen(a) ? 0 : 1, bo = isOpen(b) ? 0 : 1;
+      if (ao !== bo) return ao - bo;
+      return String(b.applied || "") < String(a.applied || "") ? -1 : String(b.applied || "") > String(a.applied || "") ? 1 : 0;
+    });
+  }
+
+  function viewJobs() {
+    var html = "<h1>Your job hunt</h1>";
+    var n = data.jobs.length;
+    if (!n) {
+      html += '<div class="card"><p style="margin-top:0"><b>Every job you apply for goes here, so you never lose track.</b></p>' +
+        '<p class="soft small">Add where you applied, the date and who to talk to. Job Hunt Life reminds you when it\'s time to follow up.</p></div>';
+      html += '<button class="btn primary big" data-act="add-job">+ Add a job I applied for</button>';
+      html += '<div class="card"><p style="margin-top:0"><b>No resume yet?</b></p><p class="soft small">Fill in a few simple forms once, and Job Hunt Life makes a clean resume you can save as a PDF or Word file.</p>' +
+        '<button class="btn" data-act="tab" data-tab="resume">Start my resume</button></div>';
+      return html;
+    }
+    var count = function (st) { return data.jobs.filter(function (j) { return j.status === st; }).length; };
+    html += '<div class="stats"><div class="card stat"><b>' + n + '</b><span class="faint">applied</span></div>' +
+      '<div class="card stat"><b>' + (count("interview") + count("offer")) + '</b><span class="faint">interviews</span></div>' +
+      '<div class="card stat"><b>' + count("offer") + '</b><span class="faint">offers</span></div></div>';
+
+    var due = followUpsDue();
+    if (due.length) {
+      html += "<h2>Follow up today</h2>";
+      due.forEach(function (j) { html += jobCard(j, true); });
+    }
+    html += '<button class="btn primary big" data-act="add-job" style="margin-top:12px">+ Add a job</button>';
+    html += '<h2>All jobs</h2><div class="chips" role="group" aria-label="Show">';
+    [{ id: "all", name: "All" }].concat(STATUSES).forEach(function (s) {
+      var c = s.id === "all" ? n : count(s.id);
+      html += '<button class="chip' + (filter === s.id ? " on" : "") + '" data-act="filter" data-v="' + s.id + '" aria-pressed="' + (filter === s.id) + '">' + esc(s.name) + " " + c + "</button>";
+    });
+    html += "</div>";
+    var list = sortedJobs().filter(function (j) { return filter === "all" || j.status === filter; });
+    if (!list.length) html += '<p class="soft">Nothing here yet.</p>';
+    list.forEach(function (j) { html += jobCard(j, false); });
+    return html;
+  }
+
+  function jobCard(j, dueCard) {
+    var d = daysFromToday(j.followUp);
+    var dueText = "";
+    if (isOpen(j) && d !== null) {
+      dueText = d < 0 ? '<span class="warn">Follow up (was due ' + esc(niceDate(j.followUp)) + ")</span>" : d === 0 ? '<span class="warn">Follow up today</span>' : '<span class="faint">Follow up ' + esc(niceDate(j.followUp)) + "</span>";
+    }
+    var interview = j.status === "interview" && isDate(j.interviewDate) ? '<span class="warn">Interview ' + esc(niceDate(j.interviewDate)) + (j.interviewTime ? " at " + esc(timeText(j.interviewTime)) : "") + "</span>" : "";
+    return '<button class="job' + (dueCard ? " due" : "") + '" data-act="open-job" data-id="' + esc(j.id) + '">' +
+      '<div class="spread"><b>' + esc(j.company || "Company") + "</b>" + pill(j.status) + "</div>" +
+      '<div class="soft">' + esc(j.role || "") + "</div>" +
+      '<div class="faint">' + (j.applied ? "Applied " + esc(niceDate(j.applied)) : "") + "</div>" +
+      (interview ? "<div>" + interview + "</div>" : "") +
+      (dueText ? "<div>" + dueText + "</div>" : "") +
+      "</button>";
+  }
+  function timeText(t) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(t || ""));
+    if (!m) return t;
+    var h = +m[1];
+    return (h % 12 || 12) + ":" + m[2] + (h < 12 ? " AM" : " PM");
+  }
+
+  function newJobDraft(j) {
+    j = j || {};
+    return {
+      id: j.id || null, company: j.company || "", role: j.role || "", where: j.where || "", applied: j.applied || today(),
+      status: j.status || "applied", contactName: j.contactName || "", contactPhone: j.contactPhone || "",
+      contactEmail: j.contactEmail || "", pay: j.pay || "", followUp: j.id ? j.followUp || "" : addDays(today(), 7),
+      interviewDate: j.interviewDate || "", interviewTime: j.interviewTime || "", notes: j.notes || "",
+    };
+  }
+
+  function viewJobEdit() {
+    var d = draft;
+    var html = backBtn("Cancel") + "<h1>" + (d.id ? "Edit job" : "Add a job") + "</h1>";
+    html += field("Company", "company", d.company, "text", "Who you applied to", true);
+    html += field("Job title", "role", d.role, "text", "Like cashier or warehouse associate", true);
+    html += field("Where you found it", "where", d.where, "text", "A website, a sign, a friend, walked in");
+    html += field("Date you applied", "applied", d.applied, "date");
+    html += '<label id="lbl-status">Where it stands</label><div class="status-pick" role="group" aria-labelledby="lbl-status">';
+    STATUSES.forEach(function (s) {
+      html += '<button class="chip' + (d.status === s.id ? " on" : "") + '" data-act="draft-status" data-v="' + s.id + '" aria-pressed="' + (d.status === s.id) + '">' + esc(s.name) + "</button>";
+    });
+    html += "</div>";
+    if (d.status === "interview") {
+      html += '<div class="grid2">' + field("Interview day", "interviewDate", d.interviewDate, "date") + field("Time", "interviewTime", d.interviewTime, "time") + "</div>";
+    }
+    html += field("Follow up on", "followUp", d.followUp, "date");
+    html += '<p class="faint">About a week after you apply is a good time to call or email. Leave it empty for no reminder.</p>';
+    html += "<h2>Who to talk to</h2>";
+    html += field("Name", "contactName", d.contactName, "text", "The manager or the person who hires");
+    html += field("Phone", "contactPhone", d.contactPhone, "tel");
+    html += field("Email", "contactEmail", d.contactEmail, "email");
+    html += field("Pay", "pay", d.pay, "text", "Like $17 an hour");
+    html += '<label for="f-notes">Notes</label><textarea id="f-notes" data-d="notes" placeholder="Anything to remember">' + esc(d.notes) + "</textarea>";
+    html += flashHtml("job-edit");
+    html += '<div style="margin-top:18px"><button class="btn primary big" data-act="save-job">Save</button></div>';
+    return html;
+  }
+  function field(labelText, key, value, type, placeholder, required) {
+    var id = "f-" + key;
+    return '<label for="' + id + '">' + esc(labelText) + (required ? "" : ' <span class="faint">(optional)</span>') + "</label>" +
+      '<input type="' + (type || "text") + '" id="' + id + '" data-d="' + key + '" value="' + esc(value) + '"' +
+      (placeholder ? ' placeholder="' + esc(placeholder) + '"' : "") + (type === "email" ? ' autocomplete="email"' : "") + " />";
+  }
+
+  function saveJob() {
+    var d = draft;
+    if (!clean(d.company) || !clean(d.role)) {
+      flash = { place: "job-edit", kind: "error", text: "Add the company and the job title." };
+      render();
+      return;
+    }
+    var j = d.id ? findJob(d.id) : null;
+    var isNew = !j;
+    if (!j) {
+      j = { id: uid(), created: Date.now(), history: [], prep: [] };
+      data.jobs.push(j);
+    }
+    if (isNew) j.history.push({ date: isDate(d.applied) ? d.applied : today(), text: "Applied" });
+    else if (j.status !== d.status) j.history.push({ date: today(), text: statusName(d.status) });
+    ["company", "role", "where", "applied", "status", "contactName", "contactPhone", "contactEmail", "pay", "followUp", "interviewDate", "interviewTime", "notes"].forEach(function (k) {
+      j[k] = typeof d[k] === "string" ? d[k].trim() : d[k];
+    });
+    if (!isDate(j.applied)) j.applied = today();
+    if (!isDate(j.followUp)) j.followUp = "";
+    j.updated = Date.now();
+    save();
+    draft = null;
+    if (isNew) {
+      view = { name: "job", id: j.id };
+    } else {
+      view = stack.pop() || { name: "job", id: j.id };
+    }
+    render();
+    toast(isNew ? "Saved. Good luck!" : "Saved");
+  }
+
+  function viewJob() {
+    var j = findJob(view.id);
+    if (!j) { view = { name: "jobs" }; return viewJobs(); }
+    var html = backBtn("Jobs");
+    html += '<h1 style="margin-bottom:0">' + esc(j.company) + "</h1>";
+    html += '<p class="soft" style="margin-top:2px">' + esc(j.role) + (j.pay ? " • " + esc(j.pay) : "") + "</p>";
+    html += '<label id="lbl-js">Where it stands</label><div class="status-pick" role="group" aria-labelledby="lbl-js">';
+    STATUSES.forEach(function (s) {
+      html += '<button class="chip' + (j.status === s.id ? " on" : "") + '" data-act="set-status" data-v="' + s.id + '" aria-pressed="' + (j.status === s.id) + '">' + esc(s.name) + "</button>";
+    });
+    html += "</div>";
+
+    if (j.status === "offer") {
+      html += '<div class="notice"><b>You got an offer. Well done!</b> Ask for the start date, the pay and the hours in writing before you say yes.</div>';
+    }
+
+    if (j.status === "interview") {
+      html += '<h2>Interview</h2><div class="card"><div class="grid2">' +
+        '<div><label for="i-date" style="margin-top:0">Day</label><input type="date" id="i-date" data-j="interviewDate" value="' + esc(j.interviewDate || "") + '" /></div>' +
+        '<div><label for="i-time" style="margin-top:0">Time</label><input type="time" id="i-time" data-j="interviewTime" value="' + esc(j.interviewTime || "") + '" /></div></div>' +
+        "<h3>Get ready</h3>";
+      Help.INTERVIEW_STEPS.forEach(function (step, i) {
+        html += '<label class="check"><input type="checkbox" data-prep="' + i + '"' + (j.prep[i] ? " checked" : "") + " /> " + esc(step) + "</label>";
+      });
+      html += '<p class="small"><a href="' + esc(Help.VIDEOS[1].url) + '" target="_blank" rel="noopener noreferrer">Watch: ' + esc(Help.VIDEOS[1].name) + "</a></p></div>";
+    }
+
+    if (isOpen(j)) {
+      var d = daysFromToday(j.followUp);
+      html += "<h2>Follow up</h2><div class=\"card\">";
+      if (d === null) html += '<p style="margin-top:0" class="soft">No follow-up set.</p>';
+      else if (d <= 0) html += '<p style="margin-top:0" class="warn">Time to follow up' + (d < 0 ? " (was due " + esc(niceDate(j.followUp)) + ")" : "") + ".</p><p class=\"small soft\">A short call or email to say you're still interested can move you to the top of the pile.</p>";
+      else html += '<p style="margin-top:0">Follow up on <b>' + esc(niceDate(j.followUp)) + "</b>.</p>";
+      html += '<div class="row">' +
+        (d !== null && d <= 0 ? '<button class="btn primary" data-act="followed-up">I followed up</button>' : "") +
+        '<button class="btn" data-act="follow-later" data-days="3">In 3 days</button><button class="btn" data-act="follow-later" data-days="7">In a week</button>' +
+        (j.followUp ? '<button class="btn ghost" data-act="follow-later" data-days="0">No reminder</button>' : "") +
+        "</div></div>";
+    }
+
+    if (j.contactName || j.contactPhone || j.contactEmail) {
+      html += "<h2>Who to talk to</h2><div class=\"card\">";
+      if (j.contactName) html += "<p style=\"margin-top:0\"><b>" + esc(j.contactName) + "</b></p>";
+      html += '<div class="row">';
+      if (j.contactPhone) {
+        var tel = j.contactPhone.replace(/[^0-9+]/g, "");
+        html += '<a class="btn" href="tel:' + esc(tel) + '" style="text-decoration:none;display:inline-flex;align-items:center">Call</a>' +
+          '<a class="btn" href="sms:' + esc(tel) + '" style="text-decoration:none;display:inline-flex;align-items:center">Text</a>';
+      }
+      if (j.contactEmail) html += '<a class="btn" href="mailto:' + esc(j.contactEmail) + '" style="text-decoration:none;display:inline-flex;align-items:center">Email</a>';
+      html += "</div>";
+      if (j.contactPhone) html += '<p class="faint">' + esc(j.contactPhone) + "</p>";
+      if (j.contactEmail) html += '<p class="faint">' + esc(j.contactEmail) + "</p>";
+      html += "</div>";
+    }
+
+    html += "<h2>Details</h2><div class=\"card small\">" +
+      "<p style=\"margin-top:0\">Applied " + esc(niceDate(j.applied) || "—") + (j.where ? " • found it: " + esc(j.where) : "") + "</p>" +
+      (j.notes ? '<p style="white-space:pre-wrap">' + esc(j.notes) + "</p>" : "") +
+      (j.history.length ? "<h3>What happened</h3>" + j.history.slice().reverse().map(function (h) { return '<div class="hist"><b>' + esc(niceDate(h.date)) + "</b> " + esc(h.text) + "</div>"; }).join("") : "") +
+      "</div>";
+
+    var letters = data.letters.filter(function (l) { return l.jobId === j.id; });
+    html += '<div class="row" style="margin-top:14px">' +
+      '<button class="btn" data-act="edit-job">Edit</button>' +
+      (letters.length ? '<button class="btn" data-act="open-letter" data-id="' + esc(letters[letters.length - 1].id) + '">Open my cover letter</button>' : '<button class="btn" data-act="letter-for-job">Write a cover letter</button>') +
+      "</div>";
+    html += '<div style="margin-top:24px"><button class="btn danger" data-act="delete-job">Delete this job</button></div>';
+    return html;
+  }
+
+  function setStatus(j, st) {
+    if (j.status === st) return;
+    j.status = st;
+    j.history.push({ date: today(), text: statusName(st) });
+    if (!isOpen(j)) j.followUp = "";
+    j.updated = Date.now();
+    save();
+    render();
+    if (st === "offer") toast("Congratulations!");
+    else if (st === "no") toast("Their loss. On to the next one.");
+  }
+
+  // ---- Resume --------------------------------------------------------------------------------------------
+  var SECTIONS = [
+    { id: "about", name: "About you", done: function (p) { return clean(p.name) && (clean(p.phone) || clean(p.email)); } },
+    { id: "work", name: "Work", done: function (p) { return p.jobs.length > 0; } },
+    { id: "skills", name: "Skills", done: function (p) { return p.skills.length > 0; } },
+    { id: "summary", name: "Summary", done: function (p) { return clean(p.summary); }, optional: true },
+    { id: "certs", name: "Certificates and licenses", done: function (p) { return p.certs.length > 0; }, optional: true },
+    { id: "education", name: "School", done: function (p) { return p.education.length > 0; }, optional: true },
+    { id: "volunteer", name: "Volunteer and other experience", done: function (p) { return p.volunteer.length > 0; }, optional: true },
+    { id: "extra", name: "Languages and references", done: function (p) { return clean(p.languages) || clean(p.references); }, optional: true },
+  ];
+
+  function viewResume() {
+    var p = data.profile;
+    var html = "<h1>Your resume</h1>";
+    html += '<p class="soft">Fill these in once. Your resume and every cover letter use them. Everything saves on this phone as you type.</p>';
+    SECTIONS.forEach(function (s) {
+      var done = s.done(p);
+      html += '<button class="section-btn" data-act="edit-section" data-v="' + s.id + '"><span>' + (done ? '<span class="tick">✓</span> ' : "") + esc(s.name) + "</span><span>" + (done ? "Edit" : s.optional ? "Optional" : "Add") + "</span></button>";
+    });
+    html += '<h2>Look</h2><div class="chips" role="group" aria-label="Resume look">';
+    Object.keys(Docs.TEMPLATES).forEach(function (k) {
+      var t = Docs.TEMPLATES[k], on = data.settings.template === k;
+      html += '<button class="chip' + (on ? " on" : "") + '" data-act="template" data-v="' + k + '" aria-pressed="' + on + '">' + esc(t.name) + "</button>";
+    });
+    html += "</div><p class=\"faint\">" + esc(Docs.TEMPLATES[data.settings.template].about) + "</p>";
+    html += '<button class="btn primary big" data-act="preview-resume" style="margin-top:10px">See my resume</button>';
+    return html;
+  }
+
+  function viewSection() {
+    var p = data.profile, s = view.section;
+    var html = backBtn("Resume");
+    if (s === "about") {
+      html += "<h1>About you</h1>";
+      html += pfield("Full name", "name", "text", "", true);
+      html += pfield("Phone", "phone", "tel", "", true);
+      html += pfield("Email", "email", "email", "");
+      html += pfield("City and state", "city", "text", "Like Fresno, CA");
+      html += pfield("The job you want", "headline", "text", "Like Warehouse associate or Customer service");
+      html += '<p class="faint">Your name, phone, email and city stay on this phone. They\'re never sent to the writing helper.</p>';
+    } else if (s === "summary") {
+      html += "<h1>Summary</h1><p class=\"soft\">Two or three sentences at the top of your resume about who you are as a worker. You can skip this.</p>";
+      html += '<label for="p-summary">Summary</label><textarea id="p-summary" data-p="summary" placeholder="Reliable worker with 3 years in retail...">' + esc(p.summary) + "</textarea>";
+      html += "<h3>Tap to add a starter sentence</h3>";
+      ["Reliable, hard-working and always on time.", "Friendly with customers and good at staying calm when it gets busy.", "Quick learner who follows safety rules and takes pride in doing the job right.", "Ready to learn and grow with a team that counts on me.", "Comfortable working on my own or as part of a team."].forEach(function (line) {
+        html += '<button class="tap-line" data-act="add-summary" data-v="' + esc(line) + '">+ ' + esc(line) + "</button>";
+      });
+      html += aiButton("polish-summary", "Polish my summary with AI");
+      html += flashHtml("ai-summary");
+    } else if (s === "work") {
+      html += "<h1>Work</h1><p class=\"soft\">Newest job first. No paid work yet? Add babysitting, yard work, helping family or school projects. They count.</p>";
+      p.jobs.forEach(function (j, i) { html += workCard(j, i); });
+      html += '<button class="btn primary big" data-act="add-work">+ Add a job</button>';
+    } else if (s === "skills") {
+      html += "<h1>Skills</h1>" + chipEditor("skills", Help.SKILLS, "Add your own skill");
+    } else if (s === "certs") {
+      html += "<h1>Certificates and licenses</h1><p class=\"soft\">Cards and licenses you hold. Skip this if you have none.</p>" + chipEditor("certs", Help.CERTS, "Add your own");
+    } else if (s === "education") {
+      html += "<h1>School</h1><p class=\"soft\">Your highest school is enough. A GED or diploma counts, and so does a class or training you finished.</p>";
+      p.education.forEach(function (e, i) {
+        html += '<div class="item-card">' +
+          itemField("education", i, "what", "Diploma, GED or what you studied", e.what, "Like High school diploma") +
+          itemField("education", i, "school", "School", e.school) +
+          itemField("education", i, "year", "Year finished (or \"In progress\")", e.year) +
+          '<button class="btn danger" data-act="remove-item" data-list="education" data-i="' + i + '" style="margin-top:12px">Remove</button></div>';
+      });
+      html += '<button class="btn primary big" data-act="add-item" data-list="education">+ Add a school</button>';
+    } else if (s === "volunteer") {
+      html += "<h1>Volunteer and other experience</h1><p class=\"soft\">Church, school, community work, helping family. All of it shows you can be counted on.</p>";
+      p.volunteer.forEach(function (v, i) {
+        html += '<div class="item-card">' +
+          itemField("volunteer", i, "what", "What and where", v.what, "Like Volunteer, City Food Bank") +
+          itemField("volunteer", i, "when", "When", v.when, "Like 2023 to 2024") +
+          '<label for="v-' + i + '-duties">What you did <span class="faint">(one per line)</span></label><textarea id="v-' + i + '-duties" data-list="volunteer" data-i="' + i + '" data-k="duties">' + esc(v.duties || "") + "</textarea>" +
+          '<button class="btn danger" data-act="remove-item" data-list="volunteer" data-i="' + i + '" style="margin-top:12px">Remove</button></div>';
+      });
+      html += '<button class="btn primary big" data-act="add-item" data-list="volunteer">+ Add one</button>';
+    } else if (s === "extra") {
+      html += "<h1>Languages and references</h1>";
+      html += pfield("Languages you speak", "languages", "text", "Like English and Spanish");
+      html += pfield("References", "references", "text", "Available on request");
+      html += '<p class="faint">Most people write "Available on request" and bring a list of 2 or 3 people to the interview.</p>';
+    }
+    return html;
+  }
+  function pfield(labelText, key, type, placeholder, required) {
+    var id = "p-" + key;
+    return '<label for="' + id + '">' + esc(labelText) + (required ? "" : ' <span class="faint">(optional)</span>') + "</label>" +
+      '<input type="' + type + '" id="' + id + '" data-p="' + key + '" value="' + esc(data.profile[key]) + '"' + (placeholder ? ' placeholder="' + esc(placeholder) + '"' : "") + " />";
+  }
+  function itemField(list, i, key, labelText, value, placeholder) {
+    var id = list.charAt(0) + "-" + i + "-" + key;
+    return '<label for="' + id + '">' + esc(labelText) + "</label>" +
+      '<input type="text" id="' + id + '" data-list="' + list + '" data-i="' + i + '" data-k="' + key + '" value="' + esc(value || "") + '"' + (placeholder ? ' placeholder="' + esc(placeholder) + '"' : "") + " />";
+  }
+  function workCard(j, i) {
+    var n = data.profile.jobs.length;
+    return '<div class="item-card">' +
+      itemField("jobs", i, "title", "Job title", j.title, "Like Cashier") +
+      itemField("jobs", i, "employer", "Company", j.employer) +
+      itemField("jobs", i, "city", "City (optional)", j.city) +
+      '<div class="grid2"><div><label for="j-' + i + '-start">Started</label><input type="month" id="j-' + i + '-start" data-list="jobs" data-i="' + i + '" data-k="start" value="' + esc(j.start || "") + '" /></div>' +
+      '<div><label for="j-' + i + '-end">Ended</label><input type="month" id="j-' + i + '-end" data-list="jobs" data-i="' + i + '" data-k="end" value="' + esc(j.end || "") + '"' + (j.current ? " disabled" : "") + " /></div></div>" +
+      '<label class="check"><input type="checkbox" data-list="jobs" data-i="' + i + '" data-k="current"' + (j.current ? " checked" : "") + " /> I still work here</label>" +
+      '<label for="j-' + i + '-duties">What you did <span class="faint">(one per line)</span></label>' +
+      '<textarea id="j-' + i + '-duties" data-list="jobs" data-i="' + i + '" data-k="duties" placeholder="Helped customers...">' + esc(j.duties || "") + "</textarea>" +
+      '<div class="row" style="margin-top:8px"><button class="btn" data-act="duty-ideas" data-i="' + i + '">Ideas for this job</button>' +
+      aiButton("polish-duties", "Polish with AI", ' data-i="' + i + '"', true) + "</div>" +
+      flashHtml("ai-duties-" + i) +
+      '<div class="row" style="margin-top:12px">' +
+      (i > 0 ? '<button class="btn ghost" data-act="move-work" data-i="' + i + '" data-dir="-1">Move up</button>' : "") +
+      (i < n - 1 ? '<button class="btn ghost" data-act="move-work" data-i="' + i + '" data-dir="1">Move down</button>' : "") +
+      '<button class="btn danger" data-act="remove-item" data-list="jobs" data-i="' + i + '">Remove</button></div></div>';
+  }
+  function chipEditor(list, suggestions, addLabel) {
+    var p = data.profile;
+    var html = "";
+    if (p[list].length) {
+      html += '<h3>Yours <span class="faint">(tap to remove)</span></h3><div class="chips">';
+      p[list].forEach(function (s, i) {
+        html += '<button class="chip on" data-act="chip-remove" data-list="' + list + '" data-i="' + i + '" aria-label="Remove ' + esc(s) + '">' + esc(s) + " ✕</button>";
+      });
+      html += "</div>";
+    }
+    html += '<label for="add-' + list + '">' + esc(addLabel) + '</label><div class="row"><input type="text" id="add-' + list + '" style="flex:1;min-width:180px" />' +
+      '<button class="btn primary" data-act="chip-add" data-list="' + list + '">Add</button></div>';
+    var left = suggestions.filter(function (s) { return p[list].indexOf(s) < 0; });
+    if (left.length) {
+      html += '<h3>Tap to add</h3><div class="chips">';
+      left.forEach(function (s) { html += '<button class="chip" data-act="chip-pick" data-list="' + list + '" data-v="' + esc(s) + '">+ ' + esc(s) + "</button>"; });
+      html += "</div>";
+    }
+    return html;
+  }
+
+  function viewPreview() {
+    var isLetter = view.kind === "letter";
+    var letter = isLetter ? findLetter(view.id) : null;
+    if (isLetter && !letter) { view = { name: "letters" }; return viewLetters(); }
+    var blocks = isLetter ? Docs.letterBlocks(data.profile, letter) : Docs.resumeBlocks(data.profile);
+    var html = backBtn(isLetter ? "Letter" : "Resume") + "<h1>" + (isLetter ? "Your cover letter" : "Your resume") + "</h1>";
+    if (!isLetter && !clean(data.profile.name)) html += '<div class="notice">Add your name in About you so it shows at the top.</div>';
+    html += '<div class="chips" role="group" aria-label="Look">';
+    Object.keys(Docs.TEMPLATES).forEach(function (k) {
+      var on = data.settings.template === k;
+      html += '<button class="chip' + (on ? " on" : "") + '" data-act="template" data-v="' + k + '" aria-pressed="' + on + '">' + esc(Docs.TEMPLATES[k].name) + "</button>";
+    });
+    html += "</div>";
+    html += '<div class="grid2" style="margin-top:12px"><button class="btn primary" data-act="save-pdf">Save as PDF</button><button class="btn" data-act="save-word">Save as Word</button></div>';
+    html += '<p class="faint">PDF is best for emailing and printing. Word lets you change it later on a computer.</p>';
+    html += flashHtml("preview");
+    html += '<div class="paper-wrap">' + Docs.toHtml(blocks, data.settings.template) + "</div>";
+    return html;
+  }
+
+  function docTitle() {
+    if (view.kind === "letter") {
+      var l = findLetter(view.id);
+      return fileSafe(clean(data.profile.name) || "Cover") + "-Cover-Letter" + (l && l.company ? "-" + fileSafe(l.company) : "");
+    }
+    return fileSafe(clean(data.profile.name) || "My") + "-Resume";
+  }
+  function previewBlocks() {
+    return view.kind === "letter" ? Docs.letterBlocks(data.profile, findLetter(view.id)) : Docs.resumeBlocks(data.profile);
+  }
+  function download(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 1000);
+  }
+  function savePdf() {
+    var title = docTitle();
+    var bytes = Docs.toPdf(previewBlocks(), data.settings.template, title.replace(/-/g, " "));
+    download(new Blob([bytes], { type: "application/pdf" }), title + ".pdf");
+    toast("PDF made");
+  }
+  var jszipLoading = null;
+  function loadJSZip() {
+    if (window.JSZip) return Promise.resolve(window.JSZip);
+    if (jszipLoading) return jszipLoading;
+    jszipLoading = new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = "jszip.min.js";
+      s.onload = function () { window.JSZip ? resolve(window.JSZip) : reject(new Error("no JSZip")); };
+      s.onerror = function () { jszipLoading = null; reject(new Error("Couldn't load the Word maker.")); };
+      document.head.appendChild(s);
+    });
+    return jszipLoading;
+  }
+  function saveWord() {
+    var title = docTitle(), blocks = previewBlocks(), tpl = data.settings.template;
+    loadJSZip().then(function (JSZip) {
+      return Docs.toDocx(JSZip, blocks, tpl, title.replace(/-/g, " "));
+    }).then(function (blob) {
+      download(blob, title + ".docx");
+      toast("Word file made");
+    }, function () {
+      flash = { place: "preview", kind: "error", text: "Couldn't make the Word file. Try Save as PDF." };
+      render();
+    });
+  }
+
+  // ---- Cover letters -------------------------------------------------------------------------------------
+  function viewLetters() {
+    var html = "<h1>Cover letters</h1><p class=\"soft\">A short letter for one job that says why you want it. Your details from the resume fill in for you.</p>";
+    html += '<button class="btn primary big" data-act="new-letter">+ New cover letter</button>';
+    var list = data.letters.slice().sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); });
+    if (!list.length) html += '<p class="faint" style="margin-top:14px">No letters yet.</p>';
+    list.forEach(function (l) {
+      html += '<button class="job" data-act="open-letter" data-id="' + esc(l.id) + '"><b>' + esc(l.company || "Cover letter") + '</b><div class="soft">' + esc(l.role || "") + '</div><div class="faint">' + esc(l.date || "") + "</div></button>";
+    });
+    return html;
+  }
+
+  function fillLetter(body, job) {
+    var p = data.profile;
+    var skills = p.skills.slice(0, 3).map(function (s) { return s.charAt(0).toLowerCase() + s.slice(1); });
+    var skillText = skills.length ? (skills.length > 1 ? skills.slice(0, -1).join(", ") + " and " + skills[skills.length - 1] : skills[0]) : "working with people and getting the job done";
+    var last = p.jobs[0];
+    var lastJob = last && (clean(last.title) || clean(last.employer))
+      ? "In my " + (last.current ? "current" : "last") + " job" + (clean(last.title) ? " as a " + clean(last.title).toLowerCase() : "") + (clean(last.employer) ? " at " + clean(last.employer) : "") + ", I learned to work hard and do things right. "
+      : "";
+    return body
+      .replace(/\{name\}/g, clean(p.name) || "Your Name")
+      .replace(/\{role\}/g, clean(job.role) || "open")
+      .replace(/\{company\}/g, clean(job.company) || "your company")
+      .replace(/\{to\}/g, clean(job.to) || "Hiring Manager")
+      .replace(/\{skills\}/g, skillText)
+      .replace(/\{lastJob\}/g, lastJob);
+  }
+
+  function startLetter(job, starterId) {
+    var starter = Help.LETTERS.filter(function (s) { return s.id === starterId; })[0] || Help.LETTERS[0];
+    var l = {
+      id: uid(), jobId: job.jobId || null, company: clean(job.company), role: clean(job.role), to: "Hiring Manager",
+      date: longDate(today()), body: "", created: Date.now(), updated: Date.now(),
+    };
+    l.body = fillLetter(starter.body, l);
+    data.letters.push(l);
+    save();
+    sheet = null;
+    tab = "letters";
+    stack = [{ name: "letters" }];
+    view = { name: "letter", id: l.id };
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function viewLetter() {
+    var l = findLetter(view.id);
+    if (!l) { view = { name: "letters" }; return viewLetters(); }
+    var html = backBtn("Letters") + "<h1>Cover letter</h1>";
+    html += '<div class="grid2">' + lfield("Company", "company", l.company) + lfield("Job title", "role", l.role) + "</div>";
+    html += lfield("To", "to", l.to, "Hiring Manager, or the person's name");
+    html += lfield("Date", "date", l.date);
+    html += '<label for="l-body">Your letter</label><textarea class="tall" id="l-body" data-l="body">' + esc(l.body) + "</textarea>";
+    html += '<p class="faint">Change anything you like. Keep it short: three or four short paragraphs is plenty.</p>';
+    html += '<button class="btn primary big" data-act="preview-letter">See it and save</button>';
+    html += "<h2>Writing help <span class=\"faint\">(optional, uses AI blocks)</span></h2>";
+    html += '<div class="row">' + aiButton("letter-draft", "Write it for this job") + aiButton("polish-letter", "Polish my wording") + "</div>";
+    html += flashHtml("ai-letter");
+    html += '<div style="margin-top:24px"><button class="btn danger" data-act="delete-letter">Delete this letter</button></div>';
+    return html;
+  }
+  function lfield(labelText, key, value, placeholder) {
+    var id = "l-" + key;
+    return '<label for="' + id + '">' + esc(labelText) + '</label><input type="text" id="' + id + '" data-l="' + key + '" value="' + esc(value || "") + '"' + (placeholder ? ' placeholder="' + esc(placeholder) + '"' : "") + " />";
+  }
+
+  // ---- The writing helper (AI blocks, optional) ----------------------------------------------------------
+  function aiButton(act, label, extra, small) {
+    return '<button class="btn' + (small ? "" : "") + '" data-act="' + act + '"' + (extra || "") + (busy.ai ? " disabled" : "") + ">" + (busy.ai === act ? "Working…" : "✨ " + esc(label)) + "</button>";
+  }
+  function brain(method, path, body) {
+    var headers = {};
+    if (data.settings.aiKey) headers.Authorization = "Key " + data.settings.aiKey;
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    return fetch(BRAIN + path, { method: method, headers: headers, body: body === undefined ? undefined : JSON.stringify(body) })
+      .then(function (res) {
+        return res.text().then(function (t) {
+          var j = null;
+          try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+          return { status: res.status, body: j || {} };
+        });
+      }, function () {
+        return { status: 0, body: { error: "Couldn't reach the writing helper. Check your connection. Everything else works offline." } };
+      });
+  }
+  function ensureKey() {
+    if (data.settings.aiKey) return Promise.resolve(true);
+    return brain("POST", "/key").then(function (r) {
+      if (r.status === 201 && r.body.key) {
+        data.settings.aiKey = r.body.key;
+        data.settings.balance = r.body.balance || 0;
+        save();
+        return true;
+      }
+      throw new Error(r.body.error || "Couldn't set up the writing helper.");
+    });
+  }
+  function creditsText(n) { return "AI balance " + Number(n || 0).toLocaleString() + " credits"; }
+
+  /** What leaves the phone for a letter draft: work history, skills, school and certificates. Never name or contact. */
+  function background() {
+    var p = data.profile;
+    return {
+      wants: clean(p.headline),
+      summary: clean(p.summary),
+      jobs: p.jobs.filter(function (j) { return clean(j.title) || clean(j.employer); }).slice(0, 8).map(function (j) {
+        return { title: clean(j.title), employer: clean(j.employer), when: [Docs.monthText(j.start), j.current ? "now" : Docs.monthText(j.end)].filter(Boolean).join(" to "), did: clean(j.duties).slice(0, 1200) };
+      }),
+      skills: p.skills.slice(0, 30),
+      certs: p.certs.slice(0, 20),
+      school: p.education.slice(0, 4).map(function (e) { return [clean(e.what), clean(e.school), clean(e.year)].filter(Boolean).join(", "); }),
+      volunteer: p.volunteer.slice(0, 4).map(function (v) { return [clean(v.what), clean(v.when), clean(v.duties).slice(0, 400)].filter(Boolean).join(". "); }),
+    };
+  }
+
+  var CONSENT_TEXT = {
+    polish: "the words in that box",
+    letter: "the job title and company, the job posting if you paste one, and the work history, skills, school and certificates from your resume",
+  };
+
+  /**
+   * Asks the brain. `job` = { task, place, input, onDone(text) }. Shows what will be sent the first time, and never
+   * sends without an AI key that has blocks.
+   */
+  function askAi(job) {
+    if (!data.settings.aiKey) {
+      flash = { place: job.place, kind: "error", text: "The writing helper uses AI blocks. Add a block code in More first. Everything else in the app is free.", toMore: true };
+      render();
+      return;
+    }
+    if (!data.settings.aiOk) {
+      sheet = { kind: "consent", job: job };
+      render();
+      return;
+    }
+    busy.ai = job.act;
+    flash = null;
+    render();
+    ensureKey().then(function () {
+      return brain("POST", "/ai/job.write", { input: job.input });
+    }).then(function (r) {
+      busy.ai = null;
+      if (typeof r.body.balance === "number") { data.settings.balance = r.body.balance; save(); }
+      if (r.status === 200 && r.body.ok && clean(r.body.reply)) {
+        sheet = { kind: "ai-result", text: clean(r.body.reply).replace(/ \(answer cut short\)$/, ""), job: job };
+        render();
+        return;
+      }
+      var msg = r.status === 200 ? r.body.reply || "Nothing came back. You weren't charged."
+        : r.status === 402 ? "You're out of AI credits. Add a block code in More."
+        : r.body.error || "The writing helper didn't work this time. You weren't charged.";
+      flash = { place: job.place, kind: "error", text: msg, toMore: r.status === 402 };
+      render();
+    }, function (err) {
+      busy.ai = null;
+      flash = { place: job.place, kind: "error", text: err.message };
+      render();
+    });
+  }
+
+  function redeem(code) {
+    code = clean(code);
+    if (!code) { flash = { place: "more", kind: "error", text: "Type the block code first." }; render(); return; }
+    busy.redeem = true;
+    render();
+    ensureKey().then(function () { return brain("POST", "/wallet/redeem", { code: code }); }).then(function (r) {
+      busy.redeem = false;
+      if (r.status === 200) {
+        data.settings.balance = r.body.balance;
+        save();
+        flash = { place: "more", kind: "ok", text: "Added. " + creditsText(r.body.balance) + "." };
+      } else {
+        flash = { place: "more", kind: "error", text: r.body.error || "That code didn't work." };
+      }
+      render();
+    }, function (err) {
+      busy.redeem = false;
+      flash = { place: "more", kind: "error", text: err.message };
+      render();
+    });
+  }
+
+  // ---- More ----------------------------------------------------------------------------------------------
+  function viewMore() {
+    var s = data.settings;
+    var html = "<h1>More</h1>";
+    html += "<h2>Learn</h2><div class=\"card\">";
+    Help.VIDEOS.forEach(function (v) {
+      html += '<p style="margin:8px 0"><a href="' + esc(v.url) + '" target="_blank" rel="noopener noreferrer">' + esc(v.name) + "</a></p>";
+    });
+    html += '<p class="faint">These open YouTube in your browser.</p></div>';
+
+    html += '<h2>Writing helper <span class="faint">(optional)</span></h2><div class="card">' +
+      '<p class="small" style="margin-top:0">Stuck on wording? The writing helper can polish what you wrote or draft a cover letter for one job posting. It only helps with job hunting. The rest of the app is free and works with no internet.</p>' +
+      '<p class="small"><b>What\'s sent:</b> only when you tap a ✨ button, the words you chose to polish, or for a letter draft, the job title, the company, the posting if you paste it, and your work history, skills, school and certificates. Never your name, phone, email or city. It goes to the Victis server, which uses the Anthropic API. <b>What comes back:</b> the new wording, nothing else.</p>' +
+      (typeof s.balance === "number" ? "<p><b>" + esc(creditsText(s.balance)) + "</b></p>" : '<p class="soft small">No AI blocks added yet.</p>') +
+      '<label for="f-code">Add a block code</label>' +
+      '<div class="row"><input type="text" id="f-code" autocomplete="off" autocapitalize="characters" placeholder="VB-XXXX-XXXX-XXXX-XXXX" style="flex:1;min-width:200px" />' +
+      '<button class="btn primary" data-act="redeem"' + (busy.redeem ? " disabled" : "") + ">" + (busy.redeem ? "Adding…" : "Add") + "</button></div>" +
+      (s.aiKey ? '<div class="row" style="margin-top:8px"><button class="btn ghost" data-act="refresh-balance">Check balance</button></div>' +
+        '<p class="faint">Your AI key: <span style="user-select:all;word-break:break-all">' + esc(s.aiKey) + "</span>. Keep it to move your blocks to a new phone.</p>" +
+        '<label for="f-key">Use an AI key from another phone</label><div class="row"><input type="text" id="f-key" autocomplete="off" style="flex:1;min-width:200px" placeholder="vk_..." /><button class="btn" data-act="use-key">Use</button></div>'
+        : '<label for="f-key">Have an AI key from another phone?</label><div class="row"><input type="text" id="f-key" autocomplete="off" style="flex:1;min-width:200px" placeholder="vk_..." /><button class="btn" data-act="use-key">Use</button></div>') +
+      flashHtml("more") + "</div>";
+
+    html += '<h2>Backup</h2><div class="card"><p class="small" style="margin-top:0">Your jobs, resume and letters live only on this phone. Save a backup file now and then, and keep it somewhere safe.</p>' +
+      '<div class="row"><button class="btn" data-act="export">Save a backup</button><button class="btn ghost" data-act="import">Restore from a backup</button></div>' +
+      '<input type="file" id="f-import" accept="application/json,.json" style="display:none" /></div>';
+
+    html += '<h2>About</h2><div class="card small">' +
+      '<p style="margin-top:0">Job Hunt Life is a free Victis app. No account, no ads, no tracking, no Google. Everything you type stays on this phone.</p>' +
+      "<p>It's built to help people take the next step toward a better job.</p>" +
+      "<p>We have all had times in our life that we have struggled and have barely gotten by. It is with the support of our friends and our community that we succeed every day.</p>" +
+      "<p>Not everyone can afford drastic acts of charity. But if you can afford $1 a month, I would invite you to join me in giving to the Dollar Donation Club, where collectively everyone giving $1 can change the world. Every month they mega donate to projects and you get a monthly update on what we have achieved together.</p>" +
+      '<p><a href="https://dollardonationclub.com/" target="_blank" rel="noopener noreferrer">Visit Dollar Donation Club</a></p>' +
+      "</div>";
+    if (s.aiKey) html += '<div style="margin-top:18px"><button class="btn danger" data-act="forget-key">Remove my AI key from this phone and the server</button></div>';
+    html += '<div style="margin-top:12px"><button class="btn danger" data-act="wipe">Delete everything in the app</button></div>';
+    return html;
+  }
+
+  function exportBackup() {
+    var copy = JSON.parse(JSON.stringify(data));
+    copy.app = "job-hunt-life";
+    copy.savedAt = new Date().toISOString();
+    download(new Blob([JSON.stringify(copy, null, 1)], { type: "application/json" }), "job-hunt-life-backup-" + today() + ".json");
+    toast("Backup saved");
+  }
+  function importBackup(file) {
+    var r = new FileReader();
+    r.onload = function () {
+      var d;
+      try { d = JSON.parse(String(r.result)); } catch (e) { d = null; }
+      if (!d || typeof d !== "object" || (d.app && d.app !== "job-hunt-life") || !("jobs" in d || "profile" in d)) {
+        toast("That isn't a Job Hunt Life backup.");
+        return;
+      }
+      sheet = { kind: "confirm-restore", data: d };
+      render();
+    };
+    r.readAsText(file);
+  }
+
+  // ---- Sheets (pop-ups) ----------------------------------------------------------------------------------
+  function viewSheet() {
+    var s = sheet, html = "";
+    if (s.kind === "duty-ideas") {
+      var j = data.profile.jobs[s.i];
+      var group = Help.DUTIES.filter(function (g) { return g.id === s.group; })[0];
+      html += "<h2 style=\"margin-top:0\">Ideas for this job</h2>";
+      if (!group) {
+        html += '<p class="soft">Pick the kind of work closest to yours.</p>';
+        Help.DUTIES.forEach(function (g) { html += '<button class="tap-line" data-act="duty-group" data-v="' + g.id + '">' + esc(g.name) + "</button>"; });
+      } else {
+        var have = String((j && j.duties) || "").split("\n").map(clean);
+        html += '<p class="soft">' + esc(group.name) + ". Tap the lines that fit. You can change the words after.</p>";
+        group.lines.forEach(function (line) {
+          var on = have.indexOf(line) >= 0;
+          html += '<button class="tap-line' + (on ? " on" : "") + '" data-act="duty-add" data-v="' + esc(line) + '"' + (on ? ' aria-pressed="true"' : "") + ">" + (on ? "✓ " : "+ ") + esc(line) + "</button>";
+        });
+        html += '<button class="link" data-act="duty-group" data-v="">Other kinds of work</button>';
+      }
+      html += '<div style="margin-top:12px"><button class="btn primary big" data-act="close-sheet">Done</button></div>';
+    } else if (s.kind === "new-letter") {
+      html += '<h2 style="margin-top:0">Which job is it for?</h2>';
+      if (!s.job) {
+        var open = sortedJobs();
+        open.slice(0, 15).forEach(function (j) {
+          html += '<button class="tap-line" data-act="letter-job" data-id="' + esc(j.id) + '"><b>' + esc(j.company) + "</b> • " + esc(j.role) + "</button>";
+        });
+        html += '<label for="nl-company">Or type it in. Company</label><input type="text" id="nl-company" />' +
+          '<label for="nl-role">Job title</label><input type="text" id="nl-role" />' +
+          '<div style="margin-top:12px"><button class="btn primary big" data-act="letter-typed">Next</button></div>';
+      } else {
+        html += '<p class="soft">' + esc(s.job.company) + " • " + esc(s.job.role) + "</p><h3>Pick a starter</h3>";
+        Help.LETTERS.forEach(function (st) {
+          html += '<button class="tap-line" data-act="letter-start" data-v="' + st.id + '"><b>' + esc(st.name) + '</b><br /><span class="faint">' + esc(st.about) + "</span></button>";
+        });
+      }
+      html += '<div style="margin-top:12px"><button class="btn ghost big" data-act="close-sheet">Cancel</button></div>';
+    } else if (s.kind === "consent") {
+      var what = CONSENT_TEXT[s.job.task] || CONSENT_TEXT.polish;
+      html += '<h2 style="margin-top:0">Before the writing helper runs</h2>' +
+        "<p>This sends " + esc(what) + " to the Victis server, which uses the Anthropic API to write new wording and send it back. It uses AI blocks.</p>" +
+        "<p><b>Never sent:</b> your name, phone, email, city, or your list of jobs you applied to.</p>" +
+        '<p class="faint">This only shows once. It\'s also written in More.</p>' +
+        '<div class="grid2"><button class="btn ghost" data-act="close-sheet">Not now</button><button class="btn primary" data-act="consent-ok">OK, go ahead</button></div>';
+    } else if (s.kind === "ai-result") {
+      html += '<h2 style="margin-top:0">Here\'s a version</h2><p class="faint">Check it says only true things about you, and change anything you like.</p>' +
+        '<div class="card" style="white-space:pre-wrap">' + esc(s.text) + "</div>" +
+        '<div class="grid2"><button class="btn ghost" data-act="close-sheet">Keep mine</button><button class="btn primary" data-act="ai-use">Use this</button></div>';
+    } else if (s.kind === "posting") {
+      html += '<h2 style="margin-top:0">Write it for this job</h2><p class="soft">Paste the job posting, or a few lines from it, so the letter speaks to what they want. You can leave it empty.</p>' +
+        '<label for="ai-posting">Job posting <span class="faint">(optional)</span></label><textarea id="ai-posting" class="tall" style="min-height:200px"></textarea>' +
+        '<div class="grid2" style="margin-top:12px"><button class="btn ghost" data-act="close-sheet">Cancel</button><button class="btn primary" data-act="letter-draft-go">Write it</button></div>';
+    } else if (s.kind === "confirm") {
+      html += '<h2 style="margin-top:0">' + esc(s.title) + "</h2><p>" + esc(s.text) + "</p>" +
+        '<div class="grid2"><button class="btn ghost" data-act="close-sheet">Cancel</button><button class="btn danger" data-act="confirm-yes">' + esc(s.yes) + "</button></div>";
+    } else if (s.kind === "confirm-restore") {
+      var d = s.data;
+      html += '<h2 style="margin-top:0">Restore this backup?</h2><p>It has ' + (Array.isArray(d.jobs) ? d.jobs.length : 0) + " jobs and " + (Array.isArray(d.letters) ? d.letters.length : 0) + " cover letters. It replaces what's in the app now.</p>" +
+        '<div class="grid2"><button class="btn ghost" data-act="close-sheet">Cancel</button><button class="btn primary" data-act="restore-yes">Restore</button></div>';
+    }
+    return '<div class="sheet-bg" data-act="sheet-bg"><div class="sheet" role="dialog" aria-modal="true">' + html + "</div></div>";
+  }
+
+  // ---- Render --------------------------------------------------------------------------------------------
+  var TABS = [
+    { id: "jobs", name: "Jobs", ic: "📋" },
+    { id: "resume", name: "Resume", ic: "📄" },
+    { id: "letters", name: "Letters", ic: "✉️" },
+    { id: "more", name: "More", ic: "☰" },
+  ];
+  function render() {
+    var html;
+    switch (view.name) {
+      case "jobs": html = viewJobs(); break;
+      case "job": html = viewJob(); break;
+      case "job-edit": html = viewJobEdit(); break;
+      case "resume": html = viewResume(); break;
+      case "section": html = viewSection(); break;
+      case "preview": html = viewPreview(); break;
+      case "letters": html = viewLetters(); break;
+      case "letter": html = viewLetter(); break;
+      case "more": html = viewMore(); break;
+      default: html = viewJobs();
+    }
+    if (sheet) html += viewSheet();
+    var focus = document.activeElement && document.activeElement.id;
+    var pos = null;
+    try { if (focus && document.activeElement.selectionStart !== undefined) pos = document.activeElement.selectionStart; } catch (e) {}
+    document.getElementById("app").innerHTML = html;
+    document.getElementById("tabs").innerHTML = TABS.map(function (t) {
+      return '<button data-act="tab" data-tab="' + t.id + '" class="' + (tab === t.id ? "on" : "") + '"' + (tab === t.id ? ' aria-current="page"' : "") + '><span class="ic" aria-hidden="true">' + t.ic + "</span>" + t.name + "</button>";
+    }).join("");
+    if (focus) {
+      var el = document.getElementById(focus);
+      if (el && el.tagName !== "BUTTON") {
+        el.focus();
+        try { if (pos !== null) el.setSelectionRange(pos, pos); } catch (e) {}
+      }
+    }
+  }
+
+  // ---- Events --------------------------------------------------------------------------------------------
+  function val(id) { var el = document.getElementById(id); return el ? el.value : ""; }
+
+  document.addEventListener("input", function (e) {
+    var el = e.target;
+    if (el.dataset.d !== undefined && draft) { draft[el.dataset.d] = el.value; return; }
+    if (el.dataset.p !== undefined) { data.profile[el.dataset.p] = el.value; saveSoon(); return; }
+    if (el.dataset.l !== undefined) {
+      var l = findLetter(view.id);
+      if (l) { l[el.dataset.l] = el.value; l.updated = Date.now(); saveSoon(); }
+      return;
+    }
+    if (el.dataset.list !== undefined && el.type !== "checkbox") {
+      var item = data.profile[el.dataset.list][+el.dataset.i];
+      if (item) { item[el.dataset.k] = el.value; saveSoon(); }
+      return;
+    }
+    if (el.dataset.j !== undefined) {
+      var j = findJob(view.id);
+      if (j) { j[el.dataset.j] = el.value; j.updated = Date.now(); saveSoon(); }
+    }
+  });
+
+  document.addEventListener("change", function (e) {
+    var el = e.target;
+    if (el.id === "f-import" && el.files && el.files[0]) { importBackup(el.files[0]); el.value = ""; return; }
+    if (el.dataset.prep !== undefined) {
+      var j = findJob(view.id);
+      if (j) { j.prep[+el.dataset.prep] = el.checked; save(); }
+      return;
+    }
+    if (el.type === "checkbox" && el.dataset.list === "jobs" && el.dataset.k === "current") {
+      var w = data.profile.jobs[+el.dataset.i];
+      if (w) { w.current = el.checked; save(); render(); }
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    var el = e.target;
+    if (el.id === "add-skills" || el.id === "add-certs") { e.preventDefault(); addChip(el.id.slice(4)); }
+    else if (el.id === "f-code") { e.preventDefault(); redeem(el.value); }
+  });
+
+  function addChip(list) {
+    var v = clean(val("add-" + list));
+    if (!v) return;
+    if (data.profile[list].indexOf(v) < 0) data.profile[list].push(v);
+    save();
+    render();
+    var el = document.getElementById("add-" + list);
+    if (el) { el.value = ""; el.focus(); }
+  }
+
+  function confirmThen(title, text, yes, fn) {
+    sheet = { kind: "confirm", title: title, text: text, yes: yes, fn: fn };
+    render();
+  }
+
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest ? e.target.closest("[data-act]") : null;
+    if (!el) return;
+    var act = el.dataset.act;
+    if (act === "sheet-bg") { if (e.target === el) { sheet = null; render(); } return; }
+    var j, l, i;
+    switch (act) {
+      case "tab": setTab(el.dataset.tab); break;
+      case "back": back(); break;
+      case "close-sheet": sheet = null; render(); break;
+
+      // Jobs
+      case "add-job": draft = newJobDraft(); go({ name: "job-edit" }); break;
+      case "open-job": go({ name: "job", id: el.dataset.id }); break;
+      case "filter": filter = el.dataset.v; render(); break;
+      case "draft-status":
+        draft.status = el.dataset.v;
+        if (draft.status === "no" || draft.status === "offer") draft.followUp = "";
+        render();
+        break;
+      case "save-job": saveJob(); break;
+      case "edit-job": j = findJob(view.id); if (j) { draft = newJobDraft(j); go({ name: "job-edit" }); } break;
+      case "set-status": j = findJob(view.id); if (j) setStatus(j, el.dataset.v); break;
+      case "followed-up":
+        j = findJob(view.id);
+        if (j) { j.history.push({ date: today(), text: "Followed up" }); j.followUp = addDays(today(), 7); save(); render(); toast("Nice. Next reminder in a week."); }
+        break;
+      case "follow-later":
+        j = findJob(view.id);
+        if (j) { var n = +el.dataset.days; j.followUp = n ? addDays(today(), n) : ""; save(); render(); toast(n ? "Reminder set for " + niceDate(j.followUp) : "Reminder off"); }
+        break;
+      case "delete-job":
+        j = findJob(view.id);
+        if (j) confirmThen("Delete this job?", j.company + ", " + j.role + ". This can't be undone.", "Delete", function () {
+          data.jobs = data.jobs.filter(function (x) { return x.id !== j.id; });
+          save();
+          stack = [];
+          view = { name: "jobs" };
+          toast("Deleted");
+        });
+        break;
+      case "letter-for-job":
+        j = findJob(view.id);
+        if (j) { sheet = { kind: "new-letter", job: { jobId: j.id, company: j.company, role: j.role } }; render(); }
+        break;
+
+      // Resume
+      case "edit-section": go({ name: "section", section: el.dataset.v }); break;
+      case "template": data.settings.template = el.dataset.v; save(); render(); break;
+      case "preview-resume": go({ name: "preview", kind: "resume" }); break;
+      case "add-summary":
+        data.profile.summary = (clean(data.profile.summary) ? clean(data.profile.summary) + " " : "") + el.dataset.v;
+        save();
+        render();
+        break;
+      case "add-work":
+        data.profile.jobs.push({ title: "", employer: "", city: "", start: "", end: "", current: false, duties: "" });
+        save();
+        render();
+        var t = document.getElementById("j-" + (data.profile.jobs.length - 1) + "-title");
+        if (t) { t.scrollIntoView({ block: "center" }); t.focus(); }
+        break;
+      case "move-work":
+        i = +el.dataset.i;
+        var to = i + +el.dataset.dir, list = data.profile.jobs;
+        if (to >= 0 && to < list.length) { var tmp = list[i]; list[i] = list[to]; list[to] = tmp; save(); render(); }
+        break;
+      case "add-item":
+        data.profile[el.dataset.list].push(el.dataset.list === "education" ? { what: "", school: "", year: "" } : { what: "", when: "", duties: "" });
+        save();
+        render();
+        break;
+      case "remove-item":
+        (function (listName, idx) {
+          var item = data.profile[listName][idx] || {};
+          var name = clean(item.title || item.what || item.employer || item.school) || "this";
+          confirmThen("Remove " + name + "?", "It comes off your resume. This can't be undone.", "Remove", function () {
+            data.profile[listName].splice(idx, 1);
+            save();
+          });
+        })(el.dataset.list, +el.dataset.i);
+        break;
+      case "chip-add": addChip(el.dataset.list); break;
+      case "chip-pick":
+        if (data.profile[el.dataset.list].indexOf(el.dataset.v) < 0) data.profile[el.dataset.list].push(el.dataset.v);
+        save();
+        render();
+        break;
+      case "chip-remove": data.profile[el.dataset.list].splice(+el.dataset.i, 1); save(); render(); break;
+      case "duty-ideas": sheet = { kind: "duty-ideas", i: +el.dataset.i, group: null }; render(); break;
+      case "duty-group": sheet.group = el.dataset.v || null; render(); break;
+      case "duty-add":
+        (function () {
+          var w = data.profile.jobs[sheet.i];
+          if (!w) return;
+          var lines = String(w.duties || "").split("\n").map(clean).filter(Boolean);
+          var at = lines.indexOf(el.dataset.v);
+          if (at >= 0) lines.splice(at, 1);
+          else lines.push(el.dataset.v);
+          w.duties = lines.join("\n");
+          save();
+          render();
+        })();
+        break;
+      case "save-pdf": savePdf(); break;
+      case "save-word": saveWord(); break;
+
+      // Letters
+      case "new-letter": sheet = { kind: "new-letter", job: null }; render(); break;
+      case "letter-job":
+        j = findJob(el.dataset.id);
+        if (j) { sheet.job = { jobId: j.id, company: j.company, role: j.role }; render(); }
+        break;
+      case "letter-typed":
+        var co = clean(val("nl-company")), ro = clean(val("nl-role"));
+        if (!co && !ro) { toast("Pick a job or type the company."); break; }
+        sheet.job = { jobId: null, company: co, role: ro };
+        render();
+        break;
+      case "letter-start": startLetter(sheet.job, el.dataset.v); break;
+      case "open-letter":
+        l = findLetter(el.dataset.id);
+        if (l) {
+          if (tab !== "letters") { tab = "letters"; stack = [{ name: "letters" }]; view = { name: "letter", id: l.id }; flash = null; render(); window.scrollTo(0, 0); }
+          else go({ name: "letter", id: l.id });
+        }
+        break;
+      case "preview-letter": go({ name: "preview", kind: "letter", id: view.id }); break;
+      case "delete-letter":
+        l = findLetter(view.id);
+        if (l) confirmThen("Delete this letter?", "This can't be undone.", "Delete", function () {
+          data.letters = data.letters.filter(function (x) { return x.id !== l.id; });
+          save();
+          stack = [];
+          view = { name: "letters" };
+        });
+        break;
+
+      // Writing helper
+      case "polish-summary":
+        if (!clean(data.profile.summary)) { toast("Write a sentence or two first."); break; }
+        askAi({ act: act, task: "polish", place: "ai-summary", input: { task: "polish", kind: "summary", text: clean(data.profile.summary).slice(0, 3000) },
+          onDone: function (text) { data.profile.summary = text; save(); } });
+        break;
+      case "polish-duties":
+        (function (idx) {
+          var w = data.profile.jobs[idx];
+          if (!w || !clean(w.duties)) { toast("Add a line or two about what you did first."); return; }
+          askAi({ act: act, task: "polish", place: "ai-duties-" + idx, input: { task: "polish", kind: "duties", role: clean(w.title), text: clean(w.duties).slice(0, 3000) },
+            onDone: function (text) {
+              w.duties = text.split("\n").map(function (x) { return clean(x).replace(/^[-•*]\s*/, ""); }).filter(Boolean).join("\n");
+              save();
+            } });
+        })(+el.dataset.i);
+        break;
+      case "polish-letter":
+        l = findLetter(view.id);
+        if (!l || !clean(l.body)) { toast("Write the letter first, or pick a starter."); break; }
+        askAi({ act: act, task: "polish", place: "ai-letter", input: { task: "polish", kind: "letter", role: clean(l.role), company: clean(l.company), text: clean(l.body).slice(0, 6000) },
+          onDone: function (text) { var x = findLetter(view.id); if (x) { x.body = text; x.updated = Date.now(); save(); } } });
+        break;
+      case "letter-draft":
+        if (!data.settings.aiKey) { askAi({ place: "ai-letter", task: "letter" }); break; }
+        sheet = { kind: "posting" };
+        render();
+        break;
+      case "letter-draft-go":
+        (function () {
+          var x = findLetter(view.id);
+          if (!x) return;
+          var posting = clean(val("ai-posting")).slice(0, 6000);
+          sheet = null;
+          askAi({ act: "letter-draft", task: "letter", place: "ai-letter",
+            input: { task: "letter", company: clean(x.company), role: clean(x.role), posting: posting, background: background() },
+            onDone: function (text) {
+              var y = findLetter(view.id);
+              if (!y) return;
+              var name = clean(data.profile.name);
+              text = text.replace(/\s+$/, "");
+              y.body = /sincerely,?$|regards,?$|thank you,?$/i.test(text) && name ? text + "\n" + name : text;
+              y.updated = Date.now();
+              save();
+            } });
+        })();
+        break;
+      case "consent-ok":
+        var pending = sheet.job;
+        data.settings.aiOk = true;
+        save();
+        sheet = null;
+        if (pending.task === "letter" && !pending.input) { sheet = { kind: "posting" }; render(); }
+        else askAi(pending);
+        break;
+      case "ai-use":
+        sheet.job.onDone(sheet.text);
+        sheet = null;
+        render();
+        toast("Updated");
+        break;
+      case "redeem": redeem(val("f-code")); break;
+      case "refresh-balance":
+        brain("GET", "/wallet").then(function (r) {
+          if (r.status === 200) { data.settings.balance = r.body.balance; save(); flash = { place: "more", kind: "ok", text: creditsText(r.body.balance) + "." }; }
+          else flash = { place: "more", kind: "error", text: r.body.error || "Couldn't check the balance." };
+          render();
+        });
+        break;
+      case "use-key":
+        var k = clean(val("f-key"));
+        if (!/^vk_[A-Za-z0-9_-]{8,}$/.test(k)) { flash = { place: "more", kind: "error", text: "That doesn't look like an AI key. It starts with vk_." }; render(); break; }
+        data.settings.aiKey = k;
+        data.settings.balance = null;
+        save();
+        brain("GET", "/wallet").then(function (r) {
+          if (r.status === 200) { data.settings.balance = r.body.balance; save(); flash = { place: "more", kind: "ok", text: "Key added. " + creditsText(r.body.balance) + "." }; }
+          else flash = { place: "more", kind: "error", text: r.body.error || "Saved the key, but couldn't check it right now." };
+          render();
+        });
+        break;
+      case "forget-key":
+        confirmThen("Remove your AI key?", "Any AI credits left on it are gone for good. The rest of the app keeps working.", "Remove", function () {
+          brain("DELETE", "/key").then(function () {});
+          data.settings.aiKey = null;
+          data.settings.balance = null;
+          save();
+        });
+        break;
+
+      // Backup and wipe
+      case "export": exportBackup(); break;
+      case "import": var f = document.getElementById("f-import"); if (f) f.click(); break;
+      case "restore-yes":
+        data = normalize(sheet.data);
+        delete data.app;
+        delete data.savedAt;
+        save();
+        sheet = null;
+        setTab("jobs");
+        toast("Restored");
+        break;
+      case "wipe":
+        confirmThen("Delete everything?", "Every job, your resume and every letter on this phone. Save a backup first if you might want them back.", "Delete everything", function () {
+          var key = data.settings.aiKey;
+          data = fresh();
+          data.settings.aiKey = key;
+          save();
+          stack = [];
+          tab = "jobs";
+          view = { name: "jobs" };
+          toast("Deleted");
+        });
+        break;
+      case "confirm-yes":
+        var fn = sheet.fn;
+        sheet = null;
+        fn();
+        render();
+        break;
+    }
+  });
+
+  window.addEventListener("victisandroidback", function (e) { if (back()) e.preventDefault(); });
+
+  try {
+    render();
+  } catch (err) {
+    console.error("App start failed", err);
+    document.getElementById("app").textContent = "Something went wrong opening the app. Restart it, and if it keeps happening, restore a backup.";
+  }
+
+  // Offline for the web version: the service worker keeps the app's files on the phone. Not used in the Android app.
+  if ("serviceWorker" in navigator && location.protocol === "https:" && location.hostname !== "localhost") {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+})();
+  </script>
+</body>
+</html>
