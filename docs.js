@@ -26,6 +26,41 @@
   };
   var EXTRA_WIDTH = { 0x80: 556, 0x82: 222, 0x84: 333, 0x85: 1000, 0x91: 222, 0x92: 222, 0x93: 333, 0x94: 333, 0x95: 350, 0x96: 556, 0x97: 1000, 0x99: 1000 };
 
+  // Letters with no accent mark to drop, folded to the closest plain letters.
+  var FOLD = {
+    "ł": "l", "Ł": "L", "đ": "d", "Đ": "D", "ı": "i", "ħ": "h", "Ħ": "H", "ŧ": "t", "Ŧ": "T", "œ": "oe", "Œ": "OE",
+    "\u2010": "-", "\u2011": "-", "\u2212": "-", "\u2009": " ", "\u202f": " ", "\u2007": " ", "\u201b": "'", "\u2032": "'",
+  };
+
+  /**
+   * The text as the PDF's fonts can show it: one character per letter, each one plain ASCII, Latin-1 or a WinAnsi
+   * extra. Accents typed as a separate mark are joined to their letter, letters outside Latin-1 lose their accent
+   * (Ł to L), invisible joiners are dropped, and anything else (an emoji, another alphabet) becomes one "?".
+   */
+  function pdfText(text) {
+    var s = String(text === undefined || text === null ? "" : text);
+    if (s.normalize) s = s.normalize("NFC");
+    var out = "";
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i), c = s.charCodeAt(i);
+      if (c >= 0xd800 && c <= 0xdbff) {
+        var c2 = s.charCodeAt(i + 1);
+        if (c2 >= 0xdc00 && c2 <= 0xdfff) i++;
+        out += "?";
+        continue;
+      }
+      if (WINANSI[ch] !== undefined || c === 9 || c === 10 || c === 13 || (c >= 32 && c <= 126) || (c >= 0xa0 && c <= 0xff)) { out += ch; continue; }
+      // Leftover accent marks, zero-width spaces and joiners, emoji style marks: nothing to draw.
+      if ((c >= 0x300 && c <= 0x36f) || (c >= 0x200b && c <= 0x200f) || (c >= 0xfe00 && c <= 0xfe0f) || c === 0x2060 || c === 0xfeff) continue;
+      if (FOLD[ch]) { out += FOLD[ch]; continue; }
+      var base = s.normalize ? ch.normalize("NFD").charAt(0) : ch;
+      var bc = base.charCodeAt(0);
+      if ((bc >= 32 && bc <= 126) || (bc >= 0xa0 && bc <= 0xff)) { out += base; continue; }
+      out += "?";
+    }
+    return out;
+  }
+
   /** One character as a WinAnsi byte. Latin-1 letters keep their byte; anything else becomes "?". */
   function ansiByte(ch) {
     if (WINANSI[ch] !== undefined) return WINANSI[ch];
@@ -49,6 +84,7 @@
   }
 
   function textWidth(text, font, size) {
+    text = pdfText(text);
     var w = 0;
     for (var i = 0; i < text.length; i++) w += charWidth(font, ansiByte(text.charAt(i)));
     return (w * size) / 1000;
@@ -57,23 +93,29 @@
   /** Splits text into lines no wider than `width` points. Keeps the person's own line breaks. */
   function wrap(text, font, size, width) {
     var out = [];
-    String(text || "").split(/\r?\n/).forEach(function (para) {
+    pdfText(text).split(/\r\n?|\n/).forEach(function (para) {
       var words = para.split(/ +/);
       var line = "";
       words.forEach(function (word) {
         var tryLine = line ? line + " " + word : word;
-        if (textWidth(tryLine, font, size) <= width || !line) {
-          // A single word longer than the line is cut where it must be.
-          while (textWidth(tryLine, font, size) > width && tryLine.length > 1 && !line) {
-            var cut = tryLine.length - 1;
-            while (cut > 1 && textWidth(tryLine.slice(0, cut), font, size) > width) cut--;
-            out.push(tryLine.slice(0, cut));
-            tryLine = tryLine.slice(cut);
-          }
+        if (!line || textWidth(tryLine, font, size) <= width) {
           line = tryLine;
         } else {
           out.push(line);
           line = word;
+        }
+        // A single word longer than the line (a web address, a pasted code) is cut where it must be, wherever it
+        // falls in the paragraph. Widths are added up once per piece, so a very long word can't freeze the phone.
+        while (line.length > 1 && textWidth(line, font, size) > width) {
+          var cut = 0, w = 0;
+          while (cut < line.length) {
+            var cw = (charWidth(font, ansiByte(line.charAt(cut))) * size) / 1000;
+            if (cut > 0 && w + cw > width) break;
+            w += cw;
+            cut++;
+          }
+          out.push(line.slice(0, cut));
+          line = line.slice(cut);
         }
       });
       out.push(line);
@@ -88,6 +130,11 @@
     compact: { id: "compact", name: "Compact", about: "Smaller text and less space, so a long history fits on one page.", font: "Helvetica", bold: "Helvetica-Bold", word: "Arial", size: 10, name: 18, head: 10.5, center: false, upper: true, gap: 0.6 },
   };
 
+  /** A look by its id; anything else (an old or hand-edited backup) gets the Clear look. */
+  function template(id) {
+    return Object.prototype.hasOwnProperty.call(TEMPLATES, id) ? TEMPLATES[id] : TEMPLATES.clear;
+  }
+
   function clean(s) { return String(s === undefined || s === null ? "" : s).trim(); }
   function lines(s) { return String(s || "").split(/\r?\n/).map(clean).filter(Boolean); }
 
@@ -96,7 +143,7 @@
   function monthText(v) {
     var s = clean(v);
     var m = /^(\d{4})-(\d{2})$/.exec(s);
-    if (m) return MONTHS[+m[2] - 1] + " " + m[1];
+    if (m && +m[2] >= 1 && +m[2] <= 12) return MONTHS[+m[2] - 1] + " " + m[1];
     return s;
   }
   function spanText(job) {
@@ -199,7 +246,7 @@
   }
 
   function toHtml(blocks, templateId) {
-    var t = TEMPLATES[templateId] || TEMPLATES.clear;
+    var t = template(templateId);
     var serif = t.font.indexOf("Times") === 0;
     var html = '<div class="paper ' + t.id + '" style="font-family:' + (serif ? "'Times New Roman',Times,serif" : "Helvetica,Arial,sans-serif") + ";font-size:" + t.size + 'pt">';
     blocks.forEach(function (b) {
@@ -222,6 +269,7 @@
 
   function pdfString(text) {
     var s = "";
+    text = pdfText(text);
     for (var i = 0; i < text.length; i++) {
       var b = ansiByte(text.charAt(i));
       if (b === 40 || b === 41 || b === 92) s += "\\" + String.fromCharCode(b);
@@ -233,7 +281,7 @@
 
   /** Lays the blocks out on pages. Returns the content stream of each page. */
   function layout(blocks, templateId) {
-    var t = TEMPLATES[templateId] || TEMPLATES.clear;
+    var t = template(templateId);
     var width = PAGE_W - MARGIN * 2;
     var pages = [];
     var ops = [];
@@ -309,7 +357,7 @@
 
   /** The finished PDF file, as bytes. */
   function toPdf(blocks, templateId, title) {
-    var t = TEMPLATES[templateId] || TEMPLATES.clear;
+    var t = template(templateId);
     var pages = layout(blocks, templateId);
     var objs = [];
     // 1 catalog, 2 pages, 3 regular font, 4 bold font, 5 info, then a page and its content for each page.
@@ -343,13 +391,17 @@
   // ---- Word (.docx) --------------------------------------------------------------------------------------
   function xml(s) {
     return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; })
-      // Characters XML 1.0 doesn't allow.
-      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
+      // Characters XML 1.0 doesn't allow (control characters, U+FFFE and U+FFFF, half of an emoji's surrogate pair):
+      // any of them makes Word say the file is damaged.
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
+      .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(^|[^\ud800-\udbff])[\udc00-\udfff]/g, "$1");
   }
   function run(text, o) {
     o = o || {};
     var rpr = (o.bold ? "<w:b/>" : "") + (o.size ? '<w:sz w:val="' + Math.round(o.size * 2) + '"/><w:szCs w:val="' + Math.round(o.size * 2) + '"/>' : "") + (o.color ? '<w:color w:val="' + o.color + '"/>' : "");
-    return "<w:r>" + (rpr ? "<w:rPr>" + rpr + "</w:rPr>" : "") + '<w:t xml:space="preserve">' + xml(text) + "</w:t></w:r>";
+    // The person's own line breaks (a letter's "Sincerely," and name) stay line breaks in Word, as on the PDF.
+    var parts = String(text).split(/\r\n?|\n/).map(function (part) { return '<w:t xml:space="preserve">' + xml(part) + "</w:t>"; });
+    return "<w:r>" + (rpr ? "<w:rPr>" + rpr + "</w:rPr>" : "") + parts.join("<w:br/>") + "</w:r>";
   }
   function para(runs, o) {
     o = o || {};
@@ -363,7 +415,7 @@
   }
 
   function docxBody(blocks, templateId) {
-    var t = TEMPLATES[templateId] || TEMPLATES.clear;
+    var t = template(templateId);
     var gap = Math.round(160 * t.gap);
     return blocks.map(function (b) {
       if (b.t === "name") return para(run(b.text, { bold: true, size: t.name }), { center: t.center, after: 60 });
@@ -380,7 +432,7 @@
   }
 
   function docxFiles(blocks, templateId, title) {
-    var t = TEMPLATES[templateId] || TEMPLATES.clear;
+    var t = template(templateId);
     var font = t.word;
     return {
       "[Content_Types].xml":
