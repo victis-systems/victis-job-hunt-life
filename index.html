@@ -48,10 +48,11 @@
     .btn.ghost { background: transparent; }
     .btn.danger { color: var(--danger); border-color: #5a2b2b; background: transparent; }
     .btn:disabled { opacity: 0.5; cursor: default; }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+    .grid2 > * { min-width: 0; }
     label { display: block; margin: 14px 0 6px; font-weight: 600; }
     input[type=text], input[type=tel], input[type=email], input[type=date], input[type=month], input[type=time], textarea, select {
-      width: 100%; min-height: 52px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #0f141c;
+      width: 100%; min-width: 0; min-height: 52px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #0f141c;
     }
     textarea { min-height: 120px; resize: vertical; line-height: 1.45; }
     textarea.tall { min-height: 300px; }
@@ -985,6 +986,7 @@
   }
 
   // ---- Sheets (pop-ups) ----------------------------------------------------------------------------------
+  function sheetKey(s) { return s.kind + ":" + (s.group || ""); }
   function viewSheet() {
     var s = sheet, html = "";
     if (s.kind === "duty-ideas") {
@@ -1044,7 +1046,7 @@
       html += '<h2 style="margin-top:0">Restore this backup?</h2><p>It has ' + (Array.isArray(d.jobs) ? d.jobs.length : 0) + " jobs and " + (Array.isArray(d.letters) ? d.letters.length : 0) + " cover letters. It replaces what's in the app now.</p>" +
         '<div class="grid2"><button class="btn ghost" data-act="close-sheet">Cancel</button><button class="btn primary" data-act="restore-yes">Restore</button></div>';
     }
-    return '<div class="sheet-bg" data-act="sheet-bg"><div class="sheet" role="dialog" aria-modal="true">' + html + "</div></div>";
+    return '<div class="sheet-bg" data-act="sheet-bg"><div class="sheet" role="dialog" aria-modal="true" data-kind="' + esc(sheetKey(s)) + '">' + html + "</div></div>";
   }
 
   // ---- Render --------------------------------------------------------------------------------------------
@@ -1072,7 +1074,12 @@
     var focus = document.activeElement && document.activeElement.id;
     var pos = null;
     try { if (focus && document.activeElement.selectionStart !== undefined) pos = document.activeElement.selectionStart; } catch (e) {}
+    // Keep a sheet's scroll place when it redraws (tapping a starter line deep in a list mustn't jump to the top).
+    var oldSheet = document.querySelector(".sheet");
+    var sheetTop = oldSheet && sheet && oldSheet.dataset.kind === sheetKey(sheet) ? oldSheet.scrollTop : 0;
     document.getElementById("app").innerHTML = html;
+    var newSheet = document.querySelector(".sheet");
+    if (newSheet && sheetTop) newSheet.scrollTop = sheetTop;
     document.getElementById("tabs").innerHTML = TABS.map(function (t) {
       return '<button data-act="tab" data-tab="' + t.id + '" class="' + (tab === t.id ? "on" : "") + '"' + (tab === t.id ? ' aria-current="page"' : "") + '><span class="ic" aria-hidden="true">' + t.ic + "</span>" + t.name + "</button>";
     }).join("");

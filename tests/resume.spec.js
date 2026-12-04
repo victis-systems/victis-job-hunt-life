@@ -26,6 +26,8 @@ test('filling the forms from empty builds a resume with every part', async ({ pa
   await page.getByLabel('Job title').fill('Prep cook');
   await page.getByLabel('Company').fill('Taco Place');
   await page.getByLabel('I still work here').check();
+  // The Started and Ended month boxes must fit side by side: a page wider than the phone zooms out and breaks taps.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByRole('button', { name: 'Ideas for this job' }).click();
   await page.getByRole('button', { name: 'Restaurant or food' }).click();
   await page.getByRole('button', { name: /Prepared food following recipes/ }).click();
