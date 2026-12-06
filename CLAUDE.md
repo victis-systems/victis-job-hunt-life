@@ -34,6 +34,12 @@ blocks. It calls `https://systems-api.victis.systems/api` (the Victis brain, fea
   title, company, the posting if pasted, and their work history, skills, school and certificates.
 - **Never sent:** their name, phone, email, city, or the list of jobs they applied to. The app adds the name itself.
 - **Back:** the new wording only. The person picks "Use this" or "Keep mine".
+- **Help teach the Victis AI** (a switch in More, off by default, kept only on the phone as localStorage
+  `victis.teachBrain` = "1"): only when it's on does the request body carry `teach: true`. The server then keeps what
+  was sent and the reply for up to 365 days under an anonymous hash of the AI key, and the first such request gives a
+  one-time 3¢ free start (300,000 credits, never refilled). AI is paid with blocks only, unless the person turns this
+  on. Turning it off calls `DELETE /api/ai/teach`; if that fails it sets `victis.teachForgetPending` and retries on
+  the next AI call or app start. Never send `teach` for any other reason.
 - A one-time notice shows exactly this before the first send. `.github/fdroid/ai-blocks` declares it for the F-Droid
   check, and the F-Droid listing carries the NON-FREE NETWORK section.
 

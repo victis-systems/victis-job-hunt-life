@@ -35,9 +35,10 @@ The writing helper is optional and paid with AI blocks. It's the only part of th
 • Where it goes: the Victis server, which uses the Anthropic API to write the new wording.
 • What comes back: the new wording, and nothing else. You choose to use it or keep yours.
 • Why it's online: the brain behind it took 1.5 years to build, and keeping it on the server stops it being copied.
+• Help teach the Victis AI: a switch in More, off by default. Only if you turn it on, what the writing helper sends and the answer are kept on the Victis server for up to a year to make the AI better, under an anonymous id with no name, email, phone number or time of day. The first time you use it, you get 3¢ of free AI, one time only. Turn it off and everything the app taught is deleted.
 
 FREE
 
-Job Hunt Life is free. Tracking, resumes, cover letters, PDF and Word files are all free, with no subscription. Only the optional writing helper uses AI blocks.
+Job Hunt Life is free. Tracking, resumes, cover letters, PDF and Word files are all free, with no subscription. Only the optional writing helper uses AI blocks, apart from the one-time 3¢ free start you get if you turn on Help teach the Victis AI.
 
 Built to help people take the next step toward a better job.
