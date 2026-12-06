@@ -1,6 +1,6 @@
 // Keeps Job Hunt Life's files on the phone so the web version opens with no connection. Only this site's own files
 // are cached; the writing helper's calls to the brain are never cached or touched.
-const CACHE = "victis-job-hunt-life-20261206_1";
+const CACHE = "victis-job-hunt-life-20261206_2";
 const SHELL = ["./", "index.html", "docs.js", "help.js", "jszip.min.js", "manifest.json", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 const NAMES = SHELL.filter((f) => f !== "./" && f !== "index.html");
 

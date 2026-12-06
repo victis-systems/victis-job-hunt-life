@@ -77,6 +77,11 @@ Use "Delete everything in the app" in More, or clear the app's storage in your p
 you used the writing helper, "Remove my AI key" in More deletes your key and balance from the server too, and anything
 it taught the Victis AI.
 
+So a mistaken tap can be fixed, "Delete everything in the app" (and restoring a backup over what's in the app) first
+keeps an undo copy of your jobs, resume and letters on your phone only, for 30 days. It never leaves your phone, is
+never put in a backup file and never holds your AI key. Bring it back, or clear it for good, under "Bring back what was
+deleted" in More. After 30 days it's deleted on its own. Clearing the app's storage or uninstalling deletes it too.
+
 ## Changes to this policy
 
 If this policy changes, we'll update this page and the date at the top.

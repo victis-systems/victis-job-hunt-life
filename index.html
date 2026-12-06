@@ -107,6 +107,7 @@
     .stat b { display: block; font-size: 24px; }
     .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .hist { border-left: 2px solid var(--line); padding-left: 12px; margin: 6px 0; }
+    .toast .toast-undo { background: none; border: none; color: #0b5cad; font: inherit; font-weight: 700; text-decoration: underline; padding: 6px 4px 6px 12px; min-height: 40px; cursor: pointer; }
     @media (prefers-reduced-motion: no-preference) { .toast { transition: opacity 0.2s; } }
   </style>
 </head>
@@ -300,6 +301,117 @@
   }
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
+  // ---- The undo copy -------------------------------------------------------------------------------------
+  // Before "Delete everything" (or a backup restored over what's here), everything (jobs, resume, letters) is kept
+  // on this phone for 30 days under jobHuntLife.v1.undo, so it can be brought back from More: newest first, at
+  // most 3. The AI key (and its balance) is never in the copy, and the copy is never in a backup file.
+  var UNDO_KEY = KEY + ".undo", UNDO_KEEP = 3, UNDO_DAYS = 30;
+  /** Inside Victis Dev every app shares one storage, so "Delete everything" is never offered there. */
+  function isDevTab() {
+    if (window.__victisDevTab === true) return true;
+    if (window.__victisDevTab === false) return false;
+    return location.hostname === "dev.victis.systems" && location.pathname.indexOf("/apps/") === 0;
+  }
+  function undoWrite(list) {
+    if (!list.length) localStorage.removeItem(UNDO_KEY);
+    else localStorage.setItem(UNDO_KEY, JSON.stringify(list));
+  }
+  /** The undo copies: [{ at, label, data }], newest first, at most 3, none older than 30 days. */
+  function undoList() {
+    var raw;
+    try { raw = JSON.parse(localStorage.getItem(UNDO_KEY) || "[]"); } catch (e) { raw = []; }
+    if (!Array.isArray(raw)) raw = [];
+    var cut = Date.now() - UNDO_DAYS * 86400000;
+    var out = raw.filter(function (s) {
+      var t = s && typeof s === "object" ? Date.parse(s.at) : NaN;
+      return isFinite(t) && t > cut && s.data && typeof s.data === "object";
+    }).sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); }).slice(0, UNDO_KEEP);
+    if (out.length !== raw.length) { try { undoWrite(out); } catch (e) {} }
+    return out;
+  }
+  /** Keeps a copy of everything now, labelled with what's about to be deleted. False when the phone has no room. */
+  function snapshot(label) {
+    var copy = JSON.parse(JSON.stringify(data));
+    copy.settings.aiKey = null;
+    copy.settings.balance = null;
+    copy.settings.teachGift = null;
+    var keep = [{ at: new Date().toISOString(), label: String(label || ""), data: copy }].concat(undoList()).slice(0, UNDO_KEEP);
+    // Out of room: let the oldest copies go first, and only fail when even this one won't fit.
+    while (keep.length) {
+      try { undoWrite(keep); return true; } catch (e) { keep.pop(); }
+    }
+    return false;
+  }
+  function hasContent(d) {
+    return d.jobs.length > 0 || d.letters.length > 0 || JSON.stringify(d.profile) !== JSON.stringify(fresh().profile);
+  }
+  /** Brings back the copy at `index` in undoList(). Anything here now is kept as a copy first. */
+  function undo(index) {
+    var entry = undoList()[index];
+    if (!entry) return false;
+    if (hasContent(data) && !snapshot("What was here before a copy was brought back")) {
+      toast("There's no room on this phone for a copy of what's here now, so nothing was changed.");
+      return false;
+    }
+    var before = data;
+    var next = normalize(JSON.parse(JSON.stringify(entry.data)));
+    // This phone's AI key stays, the way it does for a backup.
+    next.settings.aiKey = before.settings.aiKey;
+    next.settings.balance = before.settings.balance;
+    next.settings.teachGift = before.settings.teachGift;
+    data = next;
+    if (!save()) { data = before; render(); return false; }
+    var rest = undoList().filter(function (s) { return s.at !== entry.at; });
+    try { undoWrite(rest); } catch (e) {}
+    stack = [];
+    tab = "jobs";
+    view = { name: "jobs" };
+    sheet = null;
+    render();
+    toast("Brought back");
+    return true;
+  }
+  function clearUndo() {
+    try { localStorage.removeItem(UNDO_KEY); } catch (e) {}
+  }
+  function undoSummary(d) {
+    var n = function (k, one) { var c = Array.isArray(d[k]) ? d[k].length : 0; return c + " " + one + (c === 1 ? "" : "s"); };
+    return n("jobs", "job") + ", " + n("letters", "letter");
+  }
+  function whenText(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    try { return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch (e) { return iso.slice(0, 16).replace("T", " "); }
+  }
+  /** Delete everything: never inside Victis Dev. Keeps the undo copy first, and asks if there's no room for it. */
+  function wipe(sure) {
+    if (isDevTab()) return false;
+    var kept = snapshot("Delete everything");
+    if (!kept && !sure) {
+      confirmThen("No room for an undo copy", "This phone is too full to keep a copy, so this delete couldn't be brought back. Delete everything anyway?", "Delete everything", function () { wipe(true); });
+      return false;
+    }
+    var key = data.settings.aiKey;
+    data = fresh();
+    data.settings.aiKey = key;
+    save();
+    stack = [];
+    tab = "jobs";
+    view = { name: "jobs" };
+    if (kept) {
+      var at = undoList()[0].at;
+      toast("Deleted", function () {
+        var i = undoList().map(function (s) { return s.at; }).indexOf(at);
+        if (i >= 0) undo(i);
+      });
+    } else {
+      toast("Deleted");
+    }
+    return true;
+  }
+  // For the tests.
+  window.JobHuntUndo = { isDevTab: isDevTab, snapshot: snapshot, undoList: undoList, undo: undo, clearUndo: clearUndo, wipe: wipe };
+
   function findJob(id) { return data.jobs.filter(function (j) { return j.id === id; })[0] || null; }
   function findLetter(id) { return data.letters.filter(function (l) { return l.id === id; })[0] || null; }
 
@@ -343,9 +455,11 @@
     window.scrollTo(0, 0);
   }
 
-  var toastTimer = null;
-  function toast(text) {
+  var toastTimer = null, toastUndo = null;
+  /** A short message at the bottom. With `undo`, it carries an Undo button for a few seconds. */
+  function toast(text, undo) {
     if (saveFailed && text !== SAVE_FAILED) return;
+    toastUndo = undo || null;
     var el = document.getElementById("toast");
     if (!el) {
       el = document.createElement("div");
@@ -355,9 +469,23 @@
       document.body.appendChild(el);
     }
     el.textContent = text;
+    if (undo) {
+      var b = document.createElement("button");
+      b.className = "toast-undo";
+      b.setAttribute("data-act", "toast-undo");
+      b.textContent = "Undo";
+      el.appendChild(b);
+    }
     el.style.opacity = "1";
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.style.opacity = "0"; setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 250); }, 2600);
+    toastTimer = setTimeout(function () { toastUndo = null; el.style.opacity = "0"; setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 250); }, undo ? 7000 : 2600);
+  }
+  function runToastUndo() {
+    var f = toastUndo;
+    toastUndo = null;
+    var el = document.getElementById("toast");
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+    if (f) f();
   }
   function backBtn(label) { return '<button class="back" data-act="back">‹ ' + esc(label || "Back") + "</button>"; }
   function flashHtml(place) {
@@ -1138,15 +1266,28 @@
       '<div class="row"><button class="btn" data-act="export">Save a backup</button><button class="btn ghost" data-act="import">Restore from a backup</button></div>' +
       '<input type="file" id="f-import" accept="application/json,.json" style="display:none" /></div>';
 
+    var undos = undoList();
+    if (undos.length) {
+      html += '<h2>Bring back what was deleted</h2><div class="card" id="undo-card">';
+      undos.forEach(function (u, n) {
+        html += '<div class="row" style="justify-content:space-between;align-items:center;margin:8px 0"><div><b>' + esc(whenText(u.at)) + '</b><br /><span class="small soft">' +
+          esc(u.label) + " (" + esc(undoSummary(u.data)) + ")</span></div>" +
+          '<button class="btn" data-act="undo-bring" data-i="' + n + '">Bring it back</button></div>';
+      });
+      html += '<p class="faint">Kept only on this phone, for 30 days, and never put in a backup file. Your AI key is never in it.</p>' +
+        (isDevTab() ? "" : '<button class="btn ghost" data-act="undo-clear">Clear the undo copy</button>') + "</div>";
+    }
+
     html += '<h2>About</h2><div class="card small">' +
       '<p style="margin-top:0">Job Hunt Life is a free Victis app. No account, no ads, no tracking, no Google. Everything you type stays on this phone. The writing helper sends only what you choose, and nothing it sends is kept unless you turn on Help teach the Victis AI.</p>' +
+      "<p>After Delete everything, a copy stays on this phone for 30 days so you can bring it back here in More. You can clear that copy any time.</p>" +
       "<p>It's built to help people take the next step toward a better job.</p>" +
       "<p>We have all had times in our life that we have struggled and have barely gotten by. It is with the support of our friends and our community that we succeed every day.</p>" +
       "<p>Not everyone can afford drastic acts of charity. But if you can afford $1 a month, I would invite you to join me in giving to the Dollar Donation Club, where collectively everyone giving $1 can change the world. Every month they mega donate to projects and you get a monthly update on what we have achieved together.</p>" +
       '<p><a href="https://dollardonationclub.com/" target="_blank" rel="noopener noreferrer">Visit Dollar Donation Club</a></p>' +
       "</div>";
     if (s.aiKey) html += '<div style="margin-top:18px"><button class="btn danger" data-act="forget-key">Remove my AI key from this phone and the server</button></div>';
-    html += '<div style="margin-top:12px"><button class="btn danger" data-act="wipe">Delete everything in the app</button></div>';
+    if (!isDevTab()) html += '<div style="margin-top:12px"><button class="btn danger" data-act="wipe">Delete everything in the app</button></div>';
     return html;
   }
 
@@ -1232,7 +1373,7 @@
         '<div class="grid2"><button class="btn ghost" data-act="close-sheet">Cancel</button><button class="btn danger" data-act="confirm-yes">' + esc(s.yes) + "</button></div>";
     } else if (s.kind === "confirm-restore") {
       var d = s.data;
-      html += '<h2 style="margin-top:0">Restore this backup?</h2><p>It has ' + (Array.isArray(d.jobs) ? d.jobs.length : 0) + " jobs and " + (Array.isArray(d.letters) ? d.letters.length : 0) + " cover letters. It replaces what's in the app now.</p>" +
+      html += '<h2 style="margin-top:0">Restore this backup?</h2><p>It has ' + (Array.isArray(d.jobs) ? d.jobs.length : 0) + " jobs and " + (Array.isArray(d.letters) ? d.letters.length : 0) + " cover letters. It replaces what's in the app now. What's here now is kept on this phone for 30 days, so you can bring it back from More.</p>" +
         '<div class="grid2"><button class="btn ghost" data-act="close-sheet">Cancel</button><button class="btn primary" data-act="restore-yes">Restore</button></div>';
     }
     return '<div class="sheet-bg" data-act="sheet-bg"><div class="sheet" role="dialog" aria-modal="true" data-kind="' + esc(sheetKey(s)) + '">' + html + "</div></div>";
@@ -1582,10 +1723,24 @@
       case "import": var f = document.getElementById("f-import"); if (f) f.click(); break;
       case "restore-yes":
         var before = data;
-        data = normalize(sheet.data);
+        var incoming = sheet.data;
+        sheet = null;
+        // What's here now is kept as an undo copy first, so a backup restored by mistake can be taken back.
+        // No room for that copy: nothing changes, and the phone says it's out of space.
+        if (hasContent(before) && !snapshot("What was here before a backup was restored")) {
+          toast(SAVE_FAILED);
+          render();
+          break;
+        }
+        data = normalize(incoming);
         delete data.app;
         delete data.savedAt;
-        sheet = null;
+        // A backup with no AI key doesn't take away this phone's key (and the blocks on it).
+        if (!data.settings.aiKey && before.settings.aiKey) {
+          data.settings.aiKey = before.settings.aiKey;
+          data.settings.balance = before.settings.balance;
+          data.settings.teachGift = before.settings.teachGift;
+        }
         if (!save()) {
           // Nothing was written, so the phone still has what it had: show that, not a backup that's gone on restart.
           data = before;
@@ -1596,15 +1751,26 @@
         toast("Restored");
         break;
       case "wipe":
-        confirmThen("Delete everything?", "Every job, your resume and every letter on this phone. Save a backup first if you might want them back.", "Delete everything", function () {
-          var key = data.settings.aiKey;
-          data = fresh();
-          data.settings.aiKey = key;
-          save();
-          stack = [];
-          tab = "jobs";
-          view = { name: "jobs" };
-          toast("Deleted");
+        if (isDevTab()) break;
+        confirmThen("Delete everything?", "Every job, your resume and every letter on this phone. A copy is kept on this phone for 30 days, so you can bring it back from More, and you can clear that copy there. Save a backup first if you want one to keep.", "Delete everything", function () { wipe(); });
+        break;
+      case "toast-undo": runToastUndo(); break;
+      case "undo-bring":
+        (function (n) {
+          var u = undoList()[n];
+          if (!u) return;
+          if (!hasContent(data)) { undo(n); return; }
+          confirmThen("Bring back this copy?", "It replaces what's in the app now (" + undoSummary(data) + "). What's here now is kept as an undo copy too.", "Bring it back", function () {
+            var i = undoList().map(function (s) { return s.at; }).indexOf(u.at);
+            if (i >= 0) undo(i);
+          });
+        })(+el.dataset.i);
+        break;
+      case "undo-clear":
+        if (isDevTab()) break;
+        confirmThen("Clear the undo copy?", "What was deleted can't be brought back after this.", "Clear", function () {
+          clearUndo();
+          toast("Undo copy cleared");
         });
         break;
       case "confirm-yes":
