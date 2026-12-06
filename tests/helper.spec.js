@@ -108,3 +108,51 @@ test('with no connection, the helper says so and everything else keeps working',
   await page.getByRole('button', { name: /Polish my summary with AI/ }).click();
   await expect(page.getByText(/Couldn't reach the writing helper/)).toBeVisible();
 });
+
+// Help teach the Victis AI: off by default, teach is sent only while the switch is on, and turning it off deletes
+// everything this app taught.
+test('teach is sent only while Help teach the Victis AI is on, and turning it off calls DELETE /api/ai/teach', async ({ page }) => {
+  const { seedStorage, openApp } = require('./fixtures');
+  await seedStorage(page, { 'jobHuntLife.v1': data({ settings: { template: 'clear', aiKey: 'vk_testkey123456', balance: 500000, aiOk: true } }) });
+  await openApp(page);
+  const calls = [];
+  await page.route(`${BRAIN}/**`, async (route) => {
+    const req = route.request();
+    const body = req.postData() ? JSON.parse(req.postData()) : null;
+    calls.push({ url: req.url().replace(BRAIN, ''), method: req.method(), auth: req.headers()['authorization'], body });
+    if (req.url().endsWith('/ai/job.write')) {
+      const gift = body.teach ? { teachGift: { given: true, creditsLeft: 200000, centsLeft: 2, givenNow: true }, taught: true } : {};
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(Object.assign({ ok: true, reply: 'New words.', balance: 499100 }, gift)) });
+    }
+    if (req.url().endsWith('/ai/teach') && req.method() === 'DELETE') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"deleted":1}' });
+    return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no"}' });
+  });
+
+  await tab(page, 'More').click();
+  const sw = page.getByLabel('Help teach the Victis AI');
+  await expect(sw).not.toBeChecked();
+  await expect(page.getByText(/Off unless you turn it on\./)).toBeVisible();
+
+  await tab(page, 'Resume').click();
+  await page.getByRole('button', { name: /Summary/ }).click();
+  await page.getByRole('button', { name: /Polish my summary with AI/ }).click();
+  await page.getByRole('button', { name: 'Keep mine' }).click();
+  expect(calls[0].body).not.toHaveProperty('teach');
+
+  await tab(page, 'More').click();
+  await sw.check();
+  expect(await page.evaluate(() => localStorage.getItem('victis.teachBrain'))).toBe('1');
+  await tab(page, 'Resume').click();
+  await page.getByRole('button', { name: /Summary/ }).click();
+  await page.getByRole('button', { name: /Polish my summary with AI/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('You got 3¢ of free AI, one time.');
+  await page.getByRole('button', { name: 'Keep mine' }).click();
+  expect(calls[1].body.teach).toBe(true);
+
+  await tab(page, 'More').click();
+  await expect(page.getByText('Free start left: 2¢')).toBeVisible();
+  await page.getByLabel('Help teach the Victis AI').uncheck();
+  await expect(page.getByText('Turned off. Everything this app taught the Victis AI was deleted.')).toBeVisible();
+  expect(calls[2]).toMatchObject({ url: '/ai/teach', method: 'DELETE', auth: 'Key vk_testkey123456' });
+  expect(await page.evaluate(() => localStorage.getItem('victis.teachBrain'))).toBeNull();
+});

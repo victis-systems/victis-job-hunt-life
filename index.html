@@ -126,7 +126,10 @@
  * The one optional online part is the writing helper: when the person asks, it sends only the words they chose
  * (or their job history and a pasted job posting, for a letter draft) to the Victis brain at
  * https://systems-api.victis.systems, paid with AI blocks, and gets new wording back. It never sends their name,
- * phone, email or city, and nothing else in the app uses the internet.
+ * phone, email or city, and nothing else in the app uses the internet. Only if the person turns on "Help teach the
+ * Victis AI" (off by default, kept on this phone under victis.teachBrain) does a request carry teach: true, which lets
+ * the server keep what was sent and the answer for up to a year under an anonymous id, and gives a one-time 3¢ free
+ * start. Turning it off deletes everything this app taught (DELETE /api/ai/teach).
  */
 (function () {
   "use strict";
@@ -134,6 +137,10 @@
   var KEY = "jobHuntLife.v1";
   var BRAIN = "https://systems-api.victis.systems/api";
   var BRAIN_WAIT = 90000;
+  // "Help teach the Victis AI": off unless the person turns it on. Kept only on this phone, outside the backup.
+  var TEACH_KEY = "victis.teachBrain";
+  var FORGET_KEY = "victis.teachForgetPending";
+  var TEACH_THANKS = "Thanks for helping teach the Victis AI. You got 3¢ of free AI, one time.";
   var Docs = window.JobDocs, Help = window.JobHelp;
 
   var STATUSES = [
@@ -207,7 +214,7 @@
         name: "", phone: "", email: "", city: "", headline: "", summary: "",
         jobs: [], skills: [], certs: [], education: [], volunteer: [], languages: "", references: "Available on request",
       },
-      settings: { template: "clear", aiKey: null, balance: null, aiOk: false },
+      settings: { template: "clear", aiKey: null, balance: null, aiOk: false, teachGift: null },
     };
   }
   function load() {
@@ -243,6 +250,7 @@
     d.settings = Object.assign(f.settings, d.settings && typeof d.settings === "object" ? d.settings : {});
     if (!Object.prototype.hasOwnProperty.call(Docs.TEMPLATES, d.settings.template)) d.settings.template = "clear";
     if (typeof d.settings.aiKey !== "string" || !d.settings.aiKey) d.settings.aiKey = null;
+    if (!d.settings.teachGift || typeof d.settings.teachGift !== "object" || Array.isArray(d.settings.teachGift)) d.settings.teachGift = null;
     var seen = {};
     function ownId(x) {
       x.id = typeof x.id === "number" ? String(x.id) : x.id;
@@ -865,9 +873,10 @@
   function aiButton(act, label, extra, small) {
     return '<button class="btn' + (small ? "" : "") + '" data-act="' + act + '"' + (extra || "") + (busy.ai ? " disabled" : "") + ">" + (busy.ai === act ? "Working…" : "✨ " + esc(label)) + "</button>";
   }
-  function brain(method, path, body) {
+  function brain(method, path, body, key) {
     var headers = {};
-    if (data.settings.aiKey) headers.Authorization = "Key " + data.settings.aiKey;
+    var k = key || data.settings.aiKey;
+    if (k) headers.Authorization = "Key " + k;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     // On patchy data a request can hang with no answer; give up after a while so the buttons work again.
     return new Promise(function (resolve) {
@@ -908,6 +917,67 @@
     });
   }
   function creditsText(n) { return "AI balance " + Number(n || 0).toLocaleString() + " credits"; }
+
+  // ---- Help teach the Victis AI (off unless turned on) ----------------------------------------------------
+  function readLocal(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function writeLocal(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function teachOn() { return readLocal(TEACH_KEY) === "1"; }
+  /** Keeps the free start the server reports, from the wallet or an AI answer. */
+  function keepGift(g) {
+    if (!g || typeof g !== "object") return;
+    data.settings.teachGift = { given: !!g.given, creditsLeft: Number(g.creditsLeft) || 0, centsLeft: Number(g.centsLeft) || 0 };
+    save();
+  }
+  function giftHtml() {
+    var g = data.settings.teachGift;
+    if (!g || !g.given || !(g.creditsLeft > 0)) return "";
+    var c = Math.round(Number(g.centsLeft || 0) * 10) / 10;
+    return '<p class="faint">Free start left: ' + esc(String(c)) + "¢</p>";
+  }
+  /** Deletes everything this app taught. Resolves true when the server confirmed it. */
+  function forgetTaught() {
+    if (!data.settings.aiKey) { writeLocal(FORGET_KEY, null); return Promise.resolve(true); }
+    return brain("DELETE", "/ai/teach").then(function (r) {
+      if (r.status >= 200 && r.status < 300) { writeLocal(FORGET_KEY, null); return true; }
+      writeLocal(FORGET_KEY, "1");
+      return false;
+    });
+  }
+  /** A delete that couldn't reach the server last time is tried again before the next AI call and at app start. */
+  function forgetIfPending() {
+    if (readLocal(FORGET_KEY) !== "1") return Promise.resolve(true);
+    return forgetTaught();
+  }
+  function setTeach(on) {
+    if (on) {
+      writeLocal(TEACH_KEY, "1");
+      flash = { place: "teach", kind: "ok", text: "On. Thanks for helping teach the Victis AI." };
+      render();
+      return;
+    }
+    writeLocal(TEACH_KEY, null);
+    if (!data.settings.aiKey) {
+      writeLocal(FORGET_KEY, null);
+      flash = { place: "teach", kind: "ok", text: "Turned off." };
+      render();
+      return;
+    }
+    writeLocal(FORGET_KEY, "1");
+    flash = { place: "teach", kind: "ok", text: "Turning off…" };
+    render();
+    forgetTaught().then(function (ok) {
+      flash = ok ? { place: "teach", kind: "ok", text: "Turned off. Everything this app taught the Victis AI was deleted." }
+        : { place: "teach", kind: "error", text: "Turned off. Couldn't reach the Victis server just now, so what this app taught will be deleted the next time the app is online." };
+      render();
+    });
+  }
+  function teachHtml() {
+    var on = teachOn();
+    return '<h3 style="margin-top:18px">Help teach the Victis AI</h3>' +
+      '<label class="check" style="font-weight:700;font-size:18px"><input type="checkbox" id="f-teach"' + (on ? " checked" : "") + ' /> Help teach the Victis AI</label>' +
+      '<p class="small">Off unless you turn it on. When it\'s on, the words the writing helper sends to the AI and the new wording it gets back are kept on the Victis server for up to a year to make the AI better. They\'re kept under an anonymous id, with no name, email, phone number or time of day. The first time you use AI with this on, you get 3¢ of free AI, one time only. Turn it off any time and everything this app taught is deleted right away.</p>' +
+      flashHtml("teach");
+  }
 
   /** What leaves the phone for a letter draft: work history, skills, school and certificates. Never name or contact. */
   function background() {
@@ -972,8 +1042,8 @@
    * sends without an AI key that has blocks.
    */
   function askAi(job) {
-    if (!data.settings.aiKey) {
-      flash = { place: job.place, kind: "error", text: "The writing helper uses AI blocks. Add a block code in More first. Everything else in the app is free.", toMore: true };
+    if (!data.settings.aiKey && !teachOn()) {
+      flash = { place: job.place, kind: "error", text: "The writing helper uses AI blocks. Add a block code in More first. Everything else in the app is free. Or turn on Help teach the Victis AI in More for 3¢ of free AI, one time.", toMore: true };
       render();
       return;
     }
@@ -986,19 +1056,28 @@
     flash = null;
     render();
     var words = privateWords();
-    ensureKey().then(function () {
-      return brain("POST", "/ai/job.write", { input: hidePrivate(job.input, words) });
+    var teach = false;
+    ensureKey().then(forgetIfPending).then(function () {
+      var body = { input: hidePrivate(job.input, words) };
+      // Only when the person turned on Help teach the Victis AI. Never for any other reason.
+      teach = teachOn();
+      if (teach) body.teach = true;
+      return brain("POST", "/ai/job.write", body);
     }).then(function (r) {
       busy.ai = null;
       if (typeof r.body.balance === "number") { data.settings.balance = r.body.balance; save(); }
+      var gift = r.body.teachGift && typeof r.body.teachGift === "object" ? r.body.teachGift : null;
+      if (gift) keepGift(gift);
+      var thanks = !!(gift && gift.givenNow === true);
       var reply = typeof r.body.reply === "string" ? r.body.reply : "";
       if (r.status === 200 && r.body.ok && clean(reply)) {
-        sheet = { kind: "ai-result", text: showPrivate(clean(reply).replace(/ \(answer cut short\)$/, ""), words), job: job };
+        sheet = { kind: "ai-result", text: showPrivate(clean(reply).replace(/ \(answer cut short\)$/, ""), words), job: job, thanks: thanks };
         render();
         return;
       }
+      if (thanks) toast(TEACH_THANKS);
       var msg = r.status === 200 ? clean(reply) || "Nothing came back. You weren't charged."
-        : r.status === 402 ? "You're out of AI credits. Add a block code in More."
+        : r.status === 402 ? (teach && typeof r.body.error === "string" && r.body.error) || "You're out of AI credits. Add a block code in More."
         : (typeof r.body.error === "string" && r.body.error) || "The writing helper didn't work this time. You weren't charged.";
       flash = { place: job.place, kind: "error", text: msg, toMore: r.status === 402 };
       render();
@@ -1045,6 +1124,7 @@
       '<p class="small" style="margin-top:0">Stuck on wording? The writing helper can polish what you wrote or draft a cover letter for one job posting. It only helps with job hunting. The rest of the app is free and works with no internet.</p>' +
       '<p class="small"><b>What\'s sent:</b> only when you tap a ✨ button, the words you chose to polish, or for a letter draft, the job title, the company, the posting if you paste it, and your work history, skills, school and certificates. Never your name, phone, email or city. It goes to the Victis server, which uses the Anthropic API. <b>What comes back:</b> the new wording, nothing else.</p>' +
       (typeof s.balance === "number" ? "<p><b>" + esc(creditsText(s.balance)) + "</b></p>" : '<p class="soft small">No AI blocks added yet.</p>') +
+      giftHtml() +
       '<label for="f-code">Add a block code</label>' +
       '<div class="row"><input type="text" id="f-code" autocomplete="off" autocapitalize="characters" placeholder="VB-XXXX-XXXX-XXXX-XXXX" style="flex:1;min-width:200px" />' +
       '<button class="btn primary" data-act="redeem"' + (busy.redeem ? " disabled" : "") + ">" + (busy.redeem ? "Adding…" : "Add") + "</button></div>" +
@@ -1052,14 +1132,14 @@
         '<p class="faint">Your AI key: <span style="user-select:all;word-break:break-all">' + esc(s.aiKey) + "</span>. Keep it to move your blocks to a new phone.</p>" +
         '<label for="f-key">Use an AI key from another phone</label><div class="row"><input type="text" id="f-key" autocomplete="off" style="flex:1;min-width:200px" placeholder="vk_..." /><button class="btn" data-act="use-key">Use</button></div>'
         : '<label for="f-key">Have an AI key from another phone?</label><div class="row"><input type="text" id="f-key" autocomplete="off" style="flex:1;min-width:200px" placeholder="vk_..." /><button class="btn" data-act="use-key">Use</button></div>') +
-      flashHtml("more") + "</div>";
+      flashHtml("more") + teachHtml() + "</div>";
 
     html += '<h2>Backup</h2><div class="card"><p class="small" style="margin-top:0">Your jobs, resume and letters live only on this phone. Save a backup file now and then, and keep it somewhere safe.</p>' +
       '<div class="row"><button class="btn" data-act="export">Save a backup</button><button class="btn ghost" data-act="import">Restore from a backup</button></div>' +
       '<input type="file" id="f-import" accept="application/json,.json" style="display:none" /></div>';
 
     html += '<h2>About</h2><div class="card small">' +
-      '<p style="margin-top:0">Job Hunt Life is a free Victis app. No account, no ads, no tracking, no Google. Everything you type stays on this phone.</p>' +
+      '<p style="margin-top:0">Job Hunt Life is a free Victis app. No account, no ads, no tracking, no Google. Everything you type stays on this phone. The writing helper sends only what you choose, and nothing it sends is kept unless you turn on Help teach the Victis AI.</p>' +
       "<p>It's built to help people take the next step toward a better job.</p>" +
       "<p>We have all had times in our life that we have struggled and have barely gotten by. It is with the support of our friends and our community that we succeed every day.</p>" +
       "<p>Not everyone can afford drastic acts of charity. But if you can afford $1 a month, I would invite you to join me in giving to the Dollar Donation Club, where collectively everyone giving $1 can change the world. Every month they mega donate to projects and you get a monthly update on what we have achieved together.</p>" +
@@ -1135,10 +1215,12 @@
       html += '<h2 style="margin-top:0">Before the writing helper runs</h2>' +
         "<p>This sends " + esc(what) + " to the Victis server, which uses the Anthropic API to write new wording and send it back. It uses AI blocks.</p>" +
         "<p><b>Never sent:</b> your name, phone, email, city, or your list of jobs you applied to.</p>" +
+        (teachOn() ? "<p>Help teach the Victis AI is on, so what's sent and the new wording are kept on the Victis server for up to a year to make the AI better, under an anonymous id. You can turn it off in More.</p>" : "") +
         '<p class="faint">This only shows once. It\'s also written in More.</p>' +
         '<div class="grid2"><button class="btn ghost" data-act="close-sheet">Not now</button><button class="btn primary" data-act="consent-ok">OK, go ahead</button></div>';
     } else if (s.kind === "ai-result") {
-      html += '<h2 style="margin-top:0">Here\'s a version</h2><p class="faint">Check it says only true things about you, and change anything you like.</p>' +
+      html += '<h2 style="margin-top:0">Here\'s a version</h2>' + (s.thanks ? '<div class="notice" role="status">' + esc(TEACH_THANKS) + "</div>" : "") +
+        '<p class="faint">Check it says only true things about you, and change anything you like.</p>' +
         '<div class="card" style="white-space:pre-wrap">' + esc(s.text) + "</div>" +
         '<div class="grid2"><button class="btn ghost" data-act="close-sheet">Keep mine</button><button class="btn primary" data-act="ai-use">Use this</button></div>';
     } else if (s.kind === "posting") {
@@ -1225,6 +1307,7 @@
   document.addEventListener("change", function (e) {
     var el = e.target;
     if (el.id === "f-import" && el.files && el.files[0]) { importBackup(el.files[0]); el.value = ""; return; }
+    if (el.id === "f-teach") { setTeach(el.checked); return; }
     if (el.dataset.prep !== undefined) {
       var j = findJob(view.id);
       if (j) { j.prep[+el.dataset.prep] = el.checked; save(); }
@@ -1422,7 +1505,7 @@
         })(l.id);
         break;
       case "letter-draft":
-        if (!data.settings.aiKey) { askAi({ place: "ai-letter", task: "letter" }); break; }
+        if (!data.settings.aiKey && !teachOn()) { askAi({ place: "ai-letter", task: "letter" }); break; }
         sheet = { kind: "posting" };
         render();
         break;
@@ -1463,7 +1546,7 @@
       case "redeem": redeem(val("f-code")); break;
       case "refresh-balance":
         brain("GET", "/wallet").then(function (r) {
-          if (r.status === 200) { data.settings.balance = r.body.balance; save(); flash = { place: "more", kind: "ok", text: creditsText(r.body.balance) + "." }; }
+          if (r.status === 200) { data.settings.balance = r.body.balance; keepGift(r.body.teachGift); save(); flash = { place: "more", kind: "ok", text: creditsText(r.body.balance) + "." }; }
           else flash = { place: "more", kind: "error", text: r.body.error || "Couldn't check the balance." };
           render();
         });
@@ -1473,18 +1556,23 @@
         if (!/^vk_[A-Za-z0-9_-]{8,}$/.test(k)) { flash = { place: "more", kind: "error", text: "That doesn't look like an AI key. It starts with vk_." }; render(); break; }
         data.settings.aiKey = k;
         data.settings.balance = null;
+        data.settings.teachGift = null;
         save();
         brain("GET", "/wallet").then(function (r) {
-          if (r.status === 200) { data.settings.balance = r.body.balance; save(); flash = { place: "more", kind: "ok", text: "Key added. " + creditsText(r.body.balance) + "." }; }
+          if (r.status === 200) { data.settings.balance = r.body.balance; keepGift(r.body.teachGift); save(); flash = { place: "more", kind: "ok", text: "Key added. " + creditsText(r.body.balance) + "." }; }
           else flash = { place: "more", kind: "error", text: r.body.error || "Saved the key, but couldn't check it right now." };
           render();
         });
         break;
       case "forget-key":
-        confirmThen("Remove your AI key?", "Any AI credits left on it are gone for good. The rest of the app keeps working.", "Remove", function () {
-          brain("DELETE", "/key").then(function () {});
+        confirmThen("Remove your AI key?", "Any AI credits left on it are gone for good. Anything it taught the Victis AI is deleted too. The rest of the app keeps working.", "Remove", function () {
+          // Delete what this key taught first: once the key is gone, it can't be asked for again.
+          var oldKey = data.settings.aiKey;
+          brain("DELETE", "/ai/teach", undefined, oldKey).then(function () { return brain("DELETE", "/key", undefined, oldKey); });
+          writeLocal(FORGET_KEY, null);
           data.settings.aiKey = null;
           data.settings.balance = null;
+          data.settings.teachGift = null;
           save();
         });
         break;
@@ -1536,6 +1624,9 @@
     console.error("App start failed", err);
     document.getElementById("app").textContent = "Something went wrong opening the app. Restart it, and if it keeps happening, restore a backup.";
   }
+
+  // A delete of what this app taught that couldn't reach the server last time: try again now.
+  if (readLocal(FORGET_KEY) === "1" && data.settings.aiKey) forgetIfPending();
 
   // Offline for the web version: the service worker keeps the app's files on the phone. Not used in the Android app.
   if ("serviceWorker" in navigator && location.protocol === "https:" && location.hostname !== "localhost") {

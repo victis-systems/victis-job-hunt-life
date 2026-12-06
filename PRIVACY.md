@@ -1,6 +1,6 @@
 # Job Hunt Life Privacy Policy
 
-Last updated: December 4, 2026
+Last updated: December 6, 2026
 
 Job Hunt Life is a free Android app from Victis. The short version: what you type stays on your phone. The only time
 anything leaves it is when you tap the optional writing helper, and then only the words you chose.
@@ -37,7 +37,20 @@ uses the internet, and it only runs when you tap a ✨ button and have AI blocks
   being copied.
 - **What comes back:** the new wording, nothing else. You choose to use it or keep yours.
 - **What the server keeps:** your AI key's balance and how many credits each request used, under an anonymous key.
-  It doesn't keep your resume or letters.
+  It doesn't keep your resume or letters, unless you turn on Help teach the Victis AI.
+
+## Help teach the Victis AI (optional, off by default)
+
+In More there's a switch called Help teach the Victis AI. It's off unless you turn it on, and the choice is kept only
+on your phone.
+
+- **When it's on:** the words the writing helper sends to the AI and the new wording it gets back are kept on the
+  Victis server for up to a year to make the AI better. They're kept under an anonymous id made from your AI key, with
+  only the day. No name, email, phone number or time of day is kept with them.
+- **Free start:** the first time you use the writing helper with it on, you get 3¢ of free AI, one time only. It's
+  never refilled. After that the writing helper uses AI blocks as usual.
+- **Turning it off:** everything this app taught is deleted from the server right away. If your phone is offline, the
+  app deletes it the next time it's online. Removing your AI key in More deletes it too.
 
 The app shows this before the first time anything is sent.
 
@@ -61,7 +74,8 @@ holds everything you entered and isn't password protected, so keep it somewhere 
 ## Deleting your data
 
 Use "Delete everything in the app" in More, or clear the app's storage in your phone's settings, or uninstall it. If
-you used the writing helper, "Remove my AI key" in More deletes your key and balance from the server too.
+you used the writing helper, "Remove my AI key" in More deletes your key and balance from the server too, and anything
+it taught the Victis AI.
 
 ## Changes to this policy
 

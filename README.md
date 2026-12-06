@@ -11,8 +11,10 @@ phone with patchy data. No account, no ads, no tracking, no Google.
   save a PDF or a Word file.
 - **Write cover letters** from starters that fill in your details.
 - **Optional writing helper** (AI blocks) to polish wording or draft a letter for one job posting. It's the only part
-  that goes online, and it never sends your name or contact details.
+  that goes online, and it never sends your name or contact details. Nothing it sends is kept unless you turn on
+  Help teach the Victis AI in More (off by default), which keeps what's sent and the answer for up to a year under an
+  anonymous id and gives a one-time 3¢ free start.
 
 Web version: https://job-hunt-life.victis.systems/ · Build notes: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 
-Built to help people take the next step toward a better job.
+Licensed under the Apache-2.0. Built to help people take the next step toward a better job.
