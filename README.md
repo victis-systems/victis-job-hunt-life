@@ -15,4 +15,4 @@ phone with patchy data. No account, no ads, no tracking, no Google.
 
 Web version: https://job-hunt-life.victis.systems/ · Build notes: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 
-Licensed under the GPL-3.0. Built to help people take the next step toward a better job.
+Licensed under the Apache-2.0. Built to help people take the next step toward a better job.
