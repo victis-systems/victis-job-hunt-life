@@ -1,9 +1,10 @@
 # Job Hunt Life Privacy Policy
 
-Last updated: December 6, 2026
+Last updated: December 7, 2026
 
-Job Hunt Life is a free Android app from Victis. The short version: what you type stays on your phone. The only time
-anything leaves it is when you tap the optional writing helper, and then only the words you chose.
+Job Hunt Life is a free Android app from Victis. The short version: what you type stays on your phone. The only times
+anything leaves it are when you tap the optional writing helper, and then only the words you chose, or when you send a
+bug report.
 
 ## What the app keeps
 
@@ -26,8 +27,8 @@ All of this is stored only on your phone, inside the app's own storage. It isn't
 
 ## The writing helper (optional, uses AI blocks)
 
-The writing helper can polish what you wrote or draft a cover letter for one job. It's the only part of the app that
-uses the internet, and it only runs when you tap a ✨ button and have AI blocks.
+The writing helper can polish what you wrote or draft a cover letter for one job. It only goes online
+when you tap a ✨ button and have AI blocks.
 
 - **What's sent:** the words you chose to polish (your summary, one job's lines, or a letter), or for a letter draft,
   the job title, the company, the job posting if you paste it, and your work history, skills, school and certificates.
@@ -53,6 +54,14 @@ on your phone.
   app deletes it the next time it's online. Removing your AI key in More deletes it too.
 
 The app shows this before the first time anything is sent.
+
+## Report a bug
+
+Report a bug (in More) sends your words, the app version and the Android version to the Victis bug intake
+(bugs.victis.systems), only when you tap Send. A report written with no connection waits on your phone and goes when
+it's back online. The screen shows exactly what will be sent before you tap Send. No name, email, location or anything
+that identifies you or your phone is sent. The intake removes email addresses, links and long numbers if you type them,
+and keeps no record of who sent a report.
 
 ## Links you tap
 

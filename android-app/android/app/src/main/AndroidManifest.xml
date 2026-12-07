@@ -7,6 +7,9 @@
       writing helper (an AI block) to polish wording or draft a cover letter.
       It sends only the words they chose to the Victis brain at
       https://systems-api.victis.systems and gets the new wording back.
+      Report a bug (in More) uses it too, only when the person taps Send:
+      their words, the app version and the Android version go to the Victis
+      bug intake at https://bugs.victis.systems/report.
       Everything else (the tracker, the resume and letter maker, exports,
       backups) works with no connection at all. Links open in the phone's
       own browser. No other permissions.

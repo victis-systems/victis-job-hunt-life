@@ -8,7 +8,7 @@ There's no account to make, no ads and no analytics. What you type stays on your
 
 WORKS WITHOUT INTERNET
 
-Tracking jobs, making your resume, writing cover letters and saving files all work with no connection. Only the optional writing helper goes online, and only when you tap it.
+Tracking jobs, making your resume, writing cover letters and saving files all work with no connection. Only the optional writing helper and Report a bug go online, and only when you tap them.
 
 WHAT YOU DO IN IT
 
@@ -25,17 +25,18 @@ WHAT YOU DO IN IT
 
 WHAT MAKES IT DIFFERENT
 
-Based on a search of F-Droid's public library on 12/4/2026, we found no other app that tracks your job applications, with where each one stands, follow-up dates, your contact and an interview checklist, and also builds a resume from simple forms and saves it as both a PDF and a Word file, with cover letters in the same app. Job Hunt Life asks for one permission, internet, used only by the optional writing helper when you tap it. It collects no data, has no account and no tracking, uses no Google services, works with no connection, and runs no background service, so it doesn't drain your battery when it's closed.
+Based on a search of F-Droid's public library on 12/4/2026, we found no other app that tracks your job applications, with where each one stands, follow-up dates, your contact and an interview checklist, and also builds a resume from simple forms and saves it as both a PDF and a Word file, with cover letters in the same app. Job Hunt Life asks for one permission, internet, used only by the optional writing helper and Report a bug, when you tap them. It collects no data, has no account and no tracking, uses no Google services, works with no connection, and runs no background service, so it doesn't drain your battery when it's closed.
 
 NON-FREE NETWORK
 
-The writing helper is optional and paid with AI blocks. It's the only part of the app that goes online, and it never runs until you tap a ✨ button. The app shows you what it will send before the first time.
+The writing helper is optional and paid with AI blocks. It never runs until you tap a ✨ button. The app shows you what it will send before the first time.
 
 • What goes to the server: the words you chose to polish (your summary, one job's lines, or a letter). For a letter draft, the job title, the company, the job posting if you paste it, and your work history, skills, school and certificates. It never sends your name, phone, email, city or your list of jobs.
 • Where it goes: the Victis server, which uses the Anthropic API to write the new wording.
 • What comes back: the new wording, and nothing else. You choose to use it or keep yours.
 • Why it's online: the brain behind it took 1.5 years to build, and keeping it on the server stops it being copied.
 • Help teach the Victis AI: a switch in More, off by default. Only if you turn it on, what the writing helper sends and the answer are kept on the Victis server for up to a year to make the AI better, under an anonymous id with no name, email, phone number or time of day. The first time you use it, you get 3¢ of free AI, one time only. Turn it off and everything the app taught is deleted.
+• Report a bug (in More): sends your words, the app version and the Android version to the Victis bug intake (bugs.victis.systems), only when you tap Send. A report written with no connection waits on your phone and goes when it's back online. The intake's code is in a private repo.
 
 FREE
 

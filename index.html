@@ -116,6 +116,7 @@
   <nav id="tabs" aria-label="Main"></nav>
   <script src="docs.js"></script>
   <script src="help.js"></script>
+  <script src="victis-report-bug.js"></script>
   <script>
 /*
  * Job Hunt Life, a free Victis app.
@@ -127,15 +128,21 @@
  * The one optional online part is the writing helper: when the person asks, it sends only the words they chose
  * (or their job history and a pasted job posting, for a letter draft) to the Victis brain at
  * https://systems-api.victis.systems, paid with AI blocks, and gets new wording back. It never sends their name,
- * phone, email or city, and nothing else in the app uses the internet. Only if the person turns on "Help teach the
+ * phone, email or city. Only if the person turns on "Help teach the
  * Victis AI" (off by default, kept on this phone under victis.teachBrain) does a request carry teach: true, which lets
  * the server keep what was sent and the answer for up to a year under an anonymous id, and gives a one-time 3¢ free
  * start. Turning it off deletes everything this app taught (DELETE /api/ai/teach).
+ *
+ * Report a bug (in More) sends the person's words, the app version and the Android version to the Victis bug intake
+ * (https://bugs.victis.systems/report, victis-report-bug.js), only when they tap Send. A report written with no
+ * connection waits on the phone and goes when it's back online. Nothing else in the app uses the internet.
  */
 (function () {
   "use strict";
 
   var KEY = "jobHuntLife.v1";
+  // The app's version, sent with a bug report. Keep it the same as versionName in android-app/android/app/build.gradle.
+  var APP_VERSION = "1.0.1";
   var BRAIN = "https://systems-api.victis.systems/api";
   var BRAIN_WAIT = 90000;
   // "Help teach the Victis AI": off unless the person turns it on. Kept only on this phone, outside the backup.
@@ -433,6 +440,8 @@
     window.scrollTo(0, 0);
   }
   function back() {
+    // The Report a bug screen sits on top of everything: Back closes it first.
+    if (document.querySelector(".vrb-back")) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); return true; }
     if (sheet) { sheet = null; render(); return true; }
     if (stack.length) {
       view = stack.pop();
@@ -1278,8 +1287,12 @@
         (isDevTab() ? "" : '<button class="btn ghost" data-act="undo-clear">Clear the undo copy</button>') + "</div>";
     }
 
+    html += '<h2>Report a bug</h2><div class="card"><p class="small" style="margin-top:0">Something not working right? Tell us, and it goes to the people who fix Job Hunt Life. You see exactly what is sent before you send it.</p>' +
+      '<button class="btn" data-act="report-bug">Report a bug</button></div>';
+
     html += '<h2>About</h2><div class="card small">' +
       '<p style="margin-top:0">Job Hunt Life is a free Victis app. No account, no ads, no tracking, no Google. Everything you type stays on this phone. The writing helper sends only what you choose, and nothing it sends is kept unless you turn on Help teach the Victis AI.</p>' +
+      "<p>Report a bug sends your words, the app version and the Android version to the Victis bug intake (bugs.victis.systems), only when you tap Send. A report written with no connection waits on your phone and goes when it's back online.</p>" +
       "<p>After Delete everything, a copy stays on this phone for 30 days so you can bring it back here in More. You can clear that copy any time.</p>" +
       "<p>It's built to help people take the next step toward a better job.</p>" +
       "<p>We have all had times in our life that we have struggled and have barely gotten by. It is with the support of our friends and our community that we succeed every day.</p>" +
@@ -1720,6 +1733,7 @@
 
       // Backup and wipe
       case "export": exportBackup(); break;
+      case "report-bug": if (window.VictisReportBug) window.VictisReportBug.open(); break;
       case "import": var f = document.getElementById("f-import"); if (f) f.click(); break;
       case "restore-yes":
         var before = data;
@@ -1790,6 +1804,9 @@
     console.error("App start failed", err);
     document.getElementById("app").textContent = "Something went wrong opening the app. Restart it, and if it keeps happening, restore a backup.";
   }
+
+  // Report a bug: a report that waited for a connection goes now, or when the phone is back online.
+  if (window.VictisReportBug) window.VictisReportBug.init({ app: "victis-job-hunt-life", name: "Job Hunt Life", version: APP_VERSION });
 
   // A delete of what this app taught that couldn't reach the server last time: try again now.
   if (readLocal(FORGET_KEY) === "1" && data.settings.aiKey) forgetIfPending();

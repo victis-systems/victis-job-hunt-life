@@ -43,6 +43,13 @@ blocks. It calls `https://systems-api.victis.systems/api` (the Victis brain, fea
 - A one-time notice shows exactly this before the first send. `.github/fdroid/ai-blocks` declares it for the F-Droid
   check, and the F-Droid listing carries the NON-FREE NETWORK section.
 
+## Report a bug
+
+Report a bug sends the person's words, the app version and the Android version to the Victis bug intake (`bugs.victis.systems`), only when they tap Send. A report written with no connection waits on the phone and goes when it's back online.
+It is the shared kit `victis-report-bug.js` (copied unchanged from `Z:\Workshop\VictisApps\_kits\report-bug\web\`),
+opened from the Report a bug button in More, and it posts only to `https://bugs.victis.systems/report`. Tests fake the
+intake and never send to the real one.
+
 Do not add any other network call.
 
 ## Libraries

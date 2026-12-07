@@ -8,7 +8,7 @@ with [Capacitor](https://capacitorjs.com) 8. Each build copies the web app into 
 | App ID (package name) | `systems.victis.jobhuntlife` (permanent once published) |
 | Target and compile SDK | Android 16 (API 36) |
 | Minimum Android version | 7.0 (API 24) |
-| Permissions | Internet only, used only by the optional writing helper (AI blocks). Everything else works offline. |
+| Permissions | Internet only, used only by the optional writing helper (AI blocks) and Report a bug (only when the person taps Send). Everything else works offline. |
 
 ## What you need
 
