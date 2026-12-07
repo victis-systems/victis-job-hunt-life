@@ -17,7 +17,7 @@ const www = join(appDir, "www");
 // already local, and a service worker cache could keep serving an old version
 // after an update.
 const files = ["index.html", "manifest.json", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
-const optional = [];
+const optional = ["fonts"]; // fonts/: the bundled Inter (no Google fonts, Derek 2026-12-07)
 
 // Every cdnjs library the page can load, and where its copy comes from.
 const vendored = {
@@ -38,7 +38,7 @@ for (const f of files) {
 }
 for (const f of optional) {
   const src = join(repoDir, f);
-  if (existsSync(src)) cpSync(src, join(www, f));
+  if (existsSync(src)) cpSync(src, join(www, f), { recursive: true });
 }
 // Third-party libraries the page loads from next to index.html. The web
 // version serves the copies in the repo root; the app takes the same files

@@ -10,7 +10,12 @@
   <link rel="icon" href="icon-192.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <style>
-    /* System fonts only: nothing is loaded from outside the app. */
+    /* Inter (SIL Open Font License 1.1, by Rasmus Andersson; fonts/LICENSE-Inter.txt), shipped inside the app so the
+       phone's own font isn't used and nothing is loaded from outside the app (Derek, 2026-12-07: "Inter in all apps"). */
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/Inter-Regular.woff2) format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/Inter-Medium.woff2) format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/Inter-SemiBold.woff2) format("woff2"); }
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/Inter-Bold.woff2) format("woff2"); }
     :root {
       --bg: #0d1117;
       --card: #161c26;
@@ -24,11 +29,12 @@
       --warm: #ffcf70;
       --danger: #ff8f8f;
       --radius: 16px;
-      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Ubuntu, sans-serif;
+      --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Ubuntu, sans-serif; /* Inter is bundled; no Google fonts (Derek, 2026-12-07) */
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.5 var(--font); }
     button, input, textarea, select { font: inherit; color: inherit; }
+    body .vrb { font-family: var(--font); } /* the Report a bug kit's screen uses Inter too (the kit file stays unchanged) */
     button { cursor: pointer; }
     a { color: var(--accent); }
     #app { max-width: 640px; margin: 0 auto; padding: 14px 16px 110px; min-height: 100vh; }

@@ -1,7 +1,7 @@
 // Keeps Job Hunt Life's files on the phone so the web version opens with no connection. Only this site's own files
 // are cached; the writing helper's calls to the brain are never cached or touched.
-const CACHE = "victis-job-hunt-life-20261207_2";
-const SHELL = ["./", "index.html", "docs.js", "help.js", "victis-report-bug.js", "jszip.min.js", "manifest.json", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
+const CACHE = "victis-job-hunt-life-20261207_3";
+const SHELL = ["./", "index.html", "docs.js", "help.js", "victis-report-bug.js", "jszip.min.js", "manifest.json", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "fonts/Inter-Regular.woff2", "fonts/Inter-Medium.woff2", "fonts/Inter-SemiBold.woff2", "fonts/Inter-Bold.woff2", "fonts/LICENSE-Inter.txt"];
 const NAMES = SHELL.filter((f) => f !== "./" && f !== "index.html");
 
 self.addEventListener("install", (event) => {
@@ -40,7 +40,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  const name = url.pathname.split("/").pop();
+  // The file's path inside the app (for example "docs.js" or "fonts/Inter-Regular.woff2").
+  const scope = new URL(self.registration.scope).pathname;
+  const name = url.pathname.startsWith(scope) ? url.pathname.slice(scope.length) : url.pathname.split("/").pop();
   if (!NAMES.includes(name)) return;
   // Network first for the app's scripts, so an update shows up; the cached copy when offline.
   event.respondWith(
