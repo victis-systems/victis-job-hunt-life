@@ -38,6 +38,8 @@
     p { margin: 6px 0 10px; }
     .soft { color: var(--soft); }
     .faint { color: var(--faint); font-size: 15px; }
+    .victis-footer { text-align: center; color: var(--faint); font-size: 13px; margin: 28px 0 0; }
+    .victis-footer a { color: inherit; }
     .small { font-size: 15px; }
     .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin: 10px 0; }
     .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -1399,10 +1401,15 @@
     { id: "letters", name: "Letters", ic: "✉️" },
     { id: "more", name: "More", ic: "☰" },
   ];
+  // The last line of the home screen (Jobs) only: a plain link to victis.systems, opened outside the app (in the
+  // Android app Capacitor hands any other site to the phone's browser). No query string, no referrer.
+  function footerLine() {
+    return '<p class="victis-footer"><a href="https://victis.systems" target="_blank" rel="noopener noreferrer">Created by Victis Systems</a></p>';
+  }
   function render() {
     var html;
     switch (view.name) {
-      case "jobs": html = viewJobs(); break;
+      case "jobs": html = viewJobs() + footerLine(); break;
       case "job": html = viewJob(); break;
       case "job-edit": html = viewJobEdit(); break;
       case "resume": html = viewResume(); break;
@@ -1411,7 +1418,7 @@
       case "letters": html = viewLetters(); break;
       case "letter": html = viewLetter(); break;
       case "more": html = viewMore(); break;
-      default: html = viewJobs();
+      default: html = viewJobs() + footerLine();
     }
     if (sheet) html += viewSheet();
     var focus = document.activeElement && document.activeElement.id;
