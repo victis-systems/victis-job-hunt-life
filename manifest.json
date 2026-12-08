@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Job Hunt Life",
   "short_name": "Job Hunt",
-  "description": "Keep track of every job you apply for and make a resume and cover letter. Free, offline, no account, no tracking.",
+  "description": "Keep track of every job you apply for and make a resume and cover letter. Offline, no account, no tracking.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

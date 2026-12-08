@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Job Hunt Life</title>
-  <meta name="description" content="Keep track of every job you apply for and make a resume and cover letter. Free, offline, no account, no tracking." />
+  <meta name="description" content="Keep track of every job you apply for and make a resume and cover letter. Offline, no account, no tracking." />
   <meta name="theme-color" content="#0d1117" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon-192.png" />
@@ -1369,7 +1369,7 @@
     html += '<p class="faint">These open YouTube in your browser.</p></div>';
 
     html += '<h2>Writing helper <span class="faint">(optional)</span></h2><div class="card">' +
-      '<p class="small" style="margin-top:0">Stuck on wording? The writing helper can polish what you wrote or draft a cover letter for one job posting. It only helps with job hunting. The rest of the app is free and works with no internet.</p>' +
+      '<p class="small" style="margin-top:0">Stuck on wording? The writing helper can polish what you wrote or draft a cover letter for one job posting. It only helps with job hunting. The rest of the app works with no internet.</p>' +
       '<p class="small"><b>What\'s sent:</b> only when you tap a ✨ button, the words you chose to polish, or for a letter draft, the job title, the company, the posting if you paste it, and your work history, skills, school and certificates. Never your name, phone, email or city. It goes to the Victis server, which uses the Anthropic API. <b>What comes back:</b> the new wording, nothing else.</p>' +
       (typeof s.balance === "number" ? "<p><b>" + esc(creditsText(s.balance)) + "</b></p>" : '<p class="soft small">No AI blocks added yet.</p>') +
       giftHtml() +
@@ -1409,7 +1409,7 @@
     }
 
     html += '<h2>About</h2><div class="card small">' +
-      '<p style="margin-top:0">Job Hunt Life is a free Victis app. No account, no ads, no tracking, no Google. Everything you type stays on this phone. The writing helper sends only what you choose, and nothing it sends is kept unless you turn on Help teach the Victis AI.</p>' +
+      '<p style="margin-top:0">Job Hunt Life is a Victis app. No account, no ads, no tracking, no Google. Everything you type stays on this phone. The writing helper sends only what you choose, and nothing it sends is kept unless you turn on Help teach the Victis AI.</p>' +
       "<p>Report a bug sends your words, the app version and the Android version to the Victis bug intake (bugs.victis.systems), only when you tap Send. A report written with no connection waits on your phone and goes when it's back online.</p>" +
       "<p>Questions about privacy: victis.systems@gmail.com</p>" +
       "<p>After Delete everything, a copy stays on this phone for 30 days so you can bring it back here in More. You can clear that copy any time.</p>" +
@@ -1653,7 +1653,7 @@
         break;
       case "delete-job":
         j = findJob(view.id);
-        if (j) confirmThen("Delete this job?", j.company + ", " + j.role + ". This can't be undone.", "Delete", function () {
+        if (j) confirmThen("Delete this job?", j.company + ", " + j.role + ". It stays in Recently deleted for 30 days.", "Delete", function () {
           // The delete PIN (when one is set) and a copy in Recently deleted come first.
           guardDelete("this job (" + [clean(j.company), clean(j.role)].filter(Boolean).join(", ") + ")", "job", jobLabel(j), { job: copyOf(j) }).then(function (gd) {
             if (!gd) return;
@@ -1702,7 +1702,7 @@
         (function (listName, idx) {
           var item = data.profile[listName][idx] || {};
           var name = clean(item.title || item.what || item.employer || item.school) || "this";
-          confirmThen("Remove " + name + "?", "It comes off your resume. This can't be undone.", "Remove", function () {
+          confirmThen("Remove " + name + "?", "It comes off your resume and stays in Recently deleted for 30 days.", "Remove", function () {
             guardDelete(name === "this" ? "this part of your resume" : name + " from your resume", "resume-part", itemLabel(listName, item), { list: listName, index: idx, item: copyOf(item) }, "Remove").then(function (gd) {
               if (!gd) return;
               var at = data.profile[listName].indexOf(item);
@@ -1774,7 +1774,7 @@
       case "preview-letter": go({ name: "preview", kind: "letter", id: view.id }); break;
       case "delete-letter":
         l = findLetter(view.id);
-        if (l) confirmThen("Delete this letter?", "This can't be undone.", "Delete", function () {
+        if (l) confirmThen("Delete this letter?", "It stays in Recently deleted for 30 days.", "Delete", function () {
           guardDelete("this cover letter", "letter", letterLabel(l), { letter: copyOf(l) }).then(function (gd) {
             if (!gd) return;
             if (!findLetter(l.id)) { unkeep(gd); render(); return; }
