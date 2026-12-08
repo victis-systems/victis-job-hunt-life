@@ -125,6 +125,7 @@
   <script src="docs.js"></script>
   <script src="help.js"></script>
   <script src="victis-report-bug.js"></script>
+  <script src="victis-delete-guard.js"></script>
   <script>
 /*
  * Job Hunt Life, a free Victis app.
@@ -398,12 +399,21 @@
     if (isNaN(d)) return "";
     try { return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch (e) { return iso.slice(0, 16).replace("T", " "); }
   }
-  /** Delete everything: never inside Victis Dev. Keeps the undo copy first, and asks if there's no room for it. */
-  function wipe(sure) {
-    if (isDevTab()) return false;
+  /** Delete everything: never inside Victis Dev. Keeps the undo copy first, and asks if there's no room for it.
+   *  `gd` is its Recently deleted copy (Delete protection), dropped again if nothing is deleted. */
+  function wipe(sure, gd) {
+    if (isDevTab()) { unkeep(gd); return false; }
     var kept = snapshot("Delete everything");
     if (!kept && !sure) {
-      confirmThen("No room for an undo copy", "This phone is too full to keep a copy, so this delete couldn't be brought back. Delete everything anyway?", "Delete everything", function () { wipe(true); });
+      unkeep(gd);
+      confirmThen("No room for an undo copy", "This phone is too full to keep a copy, so this delete couldn't be brought back. Delete everything anyway?", "Delete everything", function () {
+        // Asked the PIN already; Recently deleted still keeps its copy first, and if it can't, nothing is deleted.
+        var g = G(), again = { id: null };
+        if (g && hasContent(data)) {
+          try { again.id = g.keep({ kind: "everything", label: "Everything in the app", data: keepCopy() }); } catch (err) { toast(err.message); return; }
+        }
+        wipe(true, again);
+      });
       return false;
     }
     var key = data.settings.aiKey;
@@ -417,7 +427,7 @@
       var at = undoList()[0].at;
       toast("Deleted", function () {
         var i = undoList().map(function (s) { return s.at; }).indexOf(at);
-        if (i >= 0) undo(i);
+        if (i >= 0 && undo(i)) unkeep(gd);
       });
     } else {
       toast("Deleted");
@@ -426,6 +436,97 @@
   }
   // For the tests.
   window.JobHuntUndo = { isDevTab: isDevTab, snapshot: snapshot, undoList: undoList, undo: undo, clearUndo: clearUndo, wipe: wipe };
+
+  // ---- Delete protection (victis-delete-guard.js, the _kits/delete-guard kit) ------------------------------------
+  // Derek, 2026-12-08: "Add it to all apps". Before anything is deleted: the delete PIN when one is set, then a copy
+  // in Recently deleted for 30 days, on this phone only (on this device only on the website). If the copy can't be
+  // kept, nothing is deleted. The undo copy above stays exactly as it was; this sits beside it.
+  function G() { return window.VictisDeleteGuard || null; }
+  /** In the Android app it's "this phone"; on the website (and inside Victis Dev) it's "this device". */
+  function isApp() { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) { return false; } }
+  function onlyHere() { return isApp() ? "on this phone only" : "on this device only"; }
+  /**
+   * Asks the delete PIN (when one is set), then keeps `payload` in Recently deleted. Resolves { id } when the delete
+   * may go ahead (id is the Recently deleted copy, or null when nothing needed keeping), or null when it mustn't.
+   */
+  function guardDelete(what, kind, label, payload, action) {
+    var g = G();
+    if (!g) return Promise.resolve({ id: null });
+    return g.allow({ what: what, action: action }).then(function (ok) {
+      if (!ok) return null;
+      if (!kind) return { id: null };            // PIN only (the undo copy, the AI key)
+      try { return { id: g.keep({ kind: kind, label: String(label).slice(0, 200), data: payload }) }; }
+      catch (err) { toast(err.message); return null; }   // couldn't keep a copy: delete nothing
+    });
+  }
+  /** Drops a Recently deleted copy when the delete didn't happen after all (or Undo put it back). */
+  function unkeep(gd) { var g = G(); if (g && gd && gd.id) { try { g.remove(gd.id); } catch (e) { /* it goes on its own after 30 days */ } } }
+  function copyOf(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
+  /** Everything in the app, for Recently deleted. Like the undo copy, the AI key and its balance are never in it. */
+  function keepCopy() {
+    var c = copyOf(data);
+    c.settings.aiKey = null;
+    c.settings.balance = null;
+    c.settings.teachGift = null;
+    return c;
+  }
+  var PROFILE_LISTS = { jobs: "work history", education: "school", volunteer: "volunteer" };
+  var CHIP_WORDS = { skills: "Skill", certs: "Certificate" };
+  function jobLabel(j) {
+    return "Job: " + [clean(j.company), clean(j.role)].filter(Boolean).join(", ") + (j.applied ? " (applied " + niceDate(j.applied) + ")" : "");
+  }
+  function letterLabel(l) { return "Cover letter: " + ([clean(l.company), clean(l.role)].filter(Boolean).join(", ") || "no company yet"); }
+  function itemLabel(listName, item) {
+    var what = listName === "jobs" ? [clean(item.title), clean(item.employer)].filter(Boolean).join(" at ") : [clean(item.what), clean(item.school || item.when)].filter(Boolean).join(", ");
+    return "Resume, " + PROFILE_LISTS[listName] + ": " + (what || "an empty part");
+  }
+  function sameItem(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  /** Brings back one thing from Recently deleted. True once it's back (then it leaves Recently deleted). */
+  function restoreDeleted(item) {
+    var x = item.data || {};
+    var before = copyOf(data);
+    try {
+      if (item.kind === "job") {
+        if (!x.job || !x.job.id) return false;
+        if (!findJob(x.job.id)) data.jobs.push(copyOf(x.job));
+      } else if (item.kind === "letter") {
+        if (!x.letter || !x.letter.id) return false;
+        if (!findLetter(x.letter.id)) data.letters.push(copyOf(x.letter));
+      } else if (item.kind === "resume-part") {
+        if (!PROFILE_LISTS[x.list] || !x.item) return false;
+        var list = data.profile[x.list];
+        if (!list.some(function (y) { return sameItem(y, x.item); })) list.splice(Math.min(Math.max(0, +x.index || 0), list.length), 0, copyOf(x.item));
+      } else if (item.kind === "chip") {
+        if (!CHIP_WORDS[x.list] || !clean(x.value)) return false;
+        if (data.profile[x.list].indexOf(x.value) < 0) data.profile[x.list].push(x.value);
+      } else if (item.kind === "everything") {
+        var copy = normalize(copyOf(x));
+        if (!hasContent(data)) {
+          // Nothing here now (after Delete everything): it all comes back as it was. This phone's AI key stays.
+          copy.settings.aiKey = data.settings.aiKey;
+          copy.settings.balance = data.settings.balance;
+          copy.settings.teachGift = data.settings.teachGift;
+          copy.settings.aiOk = data.settings.aiOk || copy.settings.aiOk;
+          data = copy;
+        } else {
+          // Something new is here: add back by id what's missing, and fill only the resume details that are empty.
+          copy.jobs.forEach(function (j) { if (!findJob(j.id)) data.jobs.push(j); });
+          copy.letters.forEach(function (l) { if (!findLetter(l.id)) data.letters.push(l); });
+          var p = data.profile, fresh0 = fresh().profile;
+          Object.keys(copy.profile).forEach(function (k) {
+            var v = copy.profile[k];
+            if (PROFILE_LISTS[k]) v.forEach(function (y) { if (!p[k].some(function (z) { return sameItem(z, y); })) p[k].push(y); });
+            else if (CHIP_WORDS[k]) v.forEach(function (s) { if (p[k].indexOf(s) < 0) p[k].push(s); });
+            else if (typeof v === "string" && clean(v) && (!clean(p[k]) || p[k] === fresh0[k])) p[k] = v;
+          });
+        }
+      } else return false;
+    } catch (err) { data = normalize(before); toast(err.message); return false; }
+    if (!save()) { data = normalize(before); return false; }
+    render();
+    return true;
+  }
+  if (G()) G().init({ app: "victis-job-hunt-life", name: "Job Hunt Life", restore: restoreDeleted });
 
   function findJob(id) { return data.jobs.filter(function (j) { return j.id === id; })[0] || null; }
   function findLetter(id) { return data.letters.filter(function (l) { return l.id === id; })[0] || null; }
@@ -450,6 +551,8 @@
   function back() {
     // The Report a bug screen sits on top of everything: Back closes it first.
     if (document.querySelector(".vrb-back")) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); return true; }
+    // So do the Delete protection sheets (the PIN, Recently deleted): Back closes the one on top.
+    if (G() && G().back()) return true;
     if (sheet) { sheet = null; render(); return true; }
     if (stack.length) {
       view = stack.pop();
@@ -1298,11 +1401,19 @@
     html += '<h2>Report a bug</h2><div class="card"><p class="small" style="margin-top:0">Something not working right? Tell us, and it goes to the people who fix Job Hunt Life. You see exactly what is sent before you send it.</p>' +
       '<button class="btn" data-act="report-bug">Report a bug</button></div>';
 
+    var gs = G() ? G().status() : null;
+    if (gs) {
+      html += '<h2>Delete protection</h2><div class="card" id="guard-card"><p class="small" style="margin-top:0">An optional PIN before anything is deleted, and Recently deleted keeps what you delete for 30 days, ' + onlyHere() + ".</p>" +
+        '<p class="faint">' + (gs.pin ? "Delete PIN is on." : "Delete PIN is off.") + " " + (gs.kept ? gs.kept + (gs.kept === 1 ? " thing" : " things") + " in Recently deleted." : "Nothing in Recently deleted.") + "</p>" +
+        '<div class="row"><button class="btn" data-act="guard-settings">Delete protection</button><button class="btn ghost" data-act="guard-trash">Recently deleted</button></div></div>';
+    }
+
     html += '<h2>About</h2><div class="card small">' +
       '<p style="margin-top:0">Job Hunt Life is a free Victis app. No account, no ads, no tracking, no Google. Everything you type stays on this phone. The writing helper sends only what you choose, and nothing it sends is kept unless you turn on Help teach the Victis AI.</p>' +
       "<p>Report a bug sends your words, the app version and the Android version to the Victis bug intake (bugs.victis.systems), only when you tap Send. A report written with no connection waits on your phone and goes when it's back online.</p>" +
       "<p>Questions about privacy: victis.systems@gmail.com</p>" +
       "<p>After Delete everything, a copy stays on this phone for 30 days so you can bring it back here in More. You can clear that copy any time.</p>" +
+      "<p>Delete protection: an optional PIN before anything is deleted, and Recently deleted keeps what you delete for 30 days, " + onlyHere() + ".</p>" +
       "<p>It's built to help people take the next step toward a better job.</p>" +
       "<p>We have all had times in our life that we have struggled and have barely gotten by. It is with the support of our friends and our community that we succeed every day.</p>" +
       "<p>Not everyone can afford drastic acts of charity. But if you can afford $1 a month, I would invite you to join me in giving to the Dollar Donation Club, where collectively everyone giving $1 can change the world. Every month they mega donate to projects and you get a monthly update on what we have achieved together.</p>" +
@@ -1543,11 +1654,17 @@
       case "delete-job":
         j = findJob(view.id);
         if (j) confirmThen("Delete this job?", j.company + ", " + j.role + ". This can't be undone.", "Delete", function () {
-          data.jobs = data.jobs.filter(function (x) { return x.id !== j.id; });
-          save();
-          stack = [];
-          view = { name: "jobs" };
-          toast("Deleted");
+          // The delete PIN (when one is set) and a copy in Recently deleted come first.
+          guardDelete("this job (" + [clean(j.company), clean(j.role)].filter(Boolean).join(", ") + ")", "job", jobLabel(j), { job: copyOf(j) }).then(function (gd) {
+            if (!gd) return;
+            if (!findJob(j.id)) { unkeep(gd); render(); return; }
+            data.jobs = data.jobs.filter(function (x) { return x.id !== j.id; });
+            save();
+            stack = [];
+            view = { name: "jobs" };
+            render();
+            toast("Deleted");
+          });
         });
         break;
       case "letter-for-job":
@@ -1586,8 +1703,14 @@
           var item = data.profile[listName][idx] || {};
           var name = clean(item.title || item.what || item.employer || item.school) || "this";
           confirmThen("Remove " + name + "?", "It comes off your resume. This can't be undone.", "Remove", function () {
-            data.profile[listName].splice(idx, 1);
-            save();
+            guardDelete(name === "this" ? "this part of your resume" : name + " from your resume", "resume-part", itemLabel(listName, item), { list: listName, index: idx, item: copyOf(item) }, "Remove").then(function (gd) {
+              if (!gd) return;
+              var at = data.profile[listName].indexOf(item);
+              if (at < 0) { unkeep(gd); render(); return; }
+              data.profile[listName].splice(at, 1);
+              save();
+              render();
+            });
           });
         })(el.dataset.list, +el.dataset.i);
         break;
@@ -1597,7 +1720,19 @@
         save();
         render();
         break;
-      case "chip-remove": data.profile[el.dataset.list].splice(+el.dataset.i, 1); save(); render(); break;
+      case "chip-remove":
+        (function (listName, v) {
+          if (typeof v !== "string") return;
+          guardDelete(v + " from your resume", "chip", (CHIP_WORDS[listName] || "Skill") + ": " + v, { list: listName, value: v }, "Remove").then(function (gd) {
+            if (!gd) return;
+            var at = data.profile[listName].indexOf(v);
+            if (at < 0) { unkeep(gd); render(); return; }
+            data.profile[listName].splice(at, 1);
+            save();
+            render();
+          });
+        })(el.dataset.list, data.profile[el.dataset.list][+el.dataset.i]);
+        break;
       case "duty-ideas": sheet = { kind: "duty-ideas", i: +el.dataset.i, group: null }; render(); break;
       case "duty-group": sheet.group = el.dataset.v || null; render(); break;
       case "duty-add":
@@ -1640,10 +1775,15 @@
       case "delete-letter":
         l = findLetter(view.id);
         if (l) confirmThen("Delete this letter?", "This can't be undone.", "Delete", function () {
-          data.letters = data.letters.filter(function (x) { return x.id !== l.id; });
-          save();
-          stack = [];
-          view = { name: "letters" };
+          guardDelete("this cover letter", "letter", letterLabel(l), { letter: copyOf(l) }).then(function (gd) {
+            if (!gd) return;
+            if (!findLetter(l.id)) { unkeep(gd); render(); return; }
+            data.letters = data.letters.filter(function (x) { return x.id !== l.id; });
+            save();
+            stack = [];
+            view = { name: "letters" };
+            render();
+          });
         });
         break;
 
@@ -1734,53 +1874,76 @@
         break;
       case "forget-key":
         confirmThen("Remove your AI key?", "Any AI credits left on it are gone for good. Anything it taught the Victis AI is deleted too. The rest of the app keeps working.", "Remove", function () {
-          // Delete what this key taught first: once the key is gone, it can't be asked for again.
-          var oldKey = data.settings.aiKey;
-          brain("DELETE", "/ai/teach", undefined, oldKey).then(function () { return brain("DELETE", "/key", undefined, oldKey); });
-          writeLocal(FORGET_KEY, null);
-          data.settings.aiKey = null;
-          data.settings.balance = null;
-          data.settings.teachGift = null;
-          save();
+          // The delete PIN only: the key is a setting, and it's never kept in Recently deleted.
+          guardDelete("your AI key", null, null, null, "Remove").then(function (gd) {
+            if (!gd || !data.settings.aiKey) return;
+            // Delete what this key taught first: once the key is gone, it can't be asked for again.
+            var oldKey = data.settings.aiKey;
+            brain("DELETE", "/ai/teach", undefined, oldKey).then(function () { return brain("DELETE", "/key", undefined, oldKey); });
+            writeLocal(FORGET_KEY, null);
+            data.settings.aiKey = null;
+            data.settings.balance = null;
+            data.settings.teachGift = null;
+            save();
+            render();
+          });
         });
         break;
 
       // Backup and wipe
       case "export": exportBackup(); break;
       case "report-bug": if (window.VictisReportBug) window.VictisReportBug.open(); break;
+      case "guard-settings": if (G()) G().openSettings().then(function () { if (tab === "more" && !sheet) render(); }); break;
+      case "guard-trash": if (G()) G().openTrash().then(function () { if (tab === "more" && !sheet) render(); }); break;
       case "import": var f = document.getElementById("f-import"); if (f) f.click(); break;
       case "restore-yes":
-        var before = data;
-        var incoming = sheet.data;
-        sheet = null;
-        // What's here now is kept as an undo copy first, so a backup restored by mistake can be taken back.
-        // No room for that copy: nothing changes, and the phone says it's out of space.
-        if (hasContent(before) && !snapshot("What was here before a backup was restored")) {
-          toast(SAVE_FAILED);
+        (function (incoming) {
+          sheet = null;
           render();
-          break;
-        }
-        data = normalize(incoming);
-        delete data.app;
-        delete data.savedAt;
-        // A backup with no AI key doesn't take away this phone's key (and the blocks on it).
-        if (!data.settings.aiKey && before.settings.aiKey) {
-          data.settings.aiKey = before.settings.aiKey;
-          data.settings.balance = before.settings.balance;
-          data.settings.teachGift = before.settings.teachGift;
-        }
-        if (!save()) {
-          // Nothing was written, so the phone still has what it had: show that, not a backup that's gone on restart.
-          data = before;
-          render();
-          break;
-        }
-        setTab("jobs");
-        toast("Restored");
+          var had = hasContent(data);
+          // Restoring replaces what's here: the delete PIN first (when one is set), and a copy in Recently deleted.
+          guardDelete("what's in the app now (the backup replaces it)", had ? "everything" : null, "What was here before a backup was restored", had ? keepCopy() : null, "Restore").then(function (gd) {
+            if (!gd) return;
+            var before = data;
+            // What's here now is kept as an undo copy first, so a backup restored by mistake can be taken back.
+            // No room for that copy: nothing changes, and the phone says it's out of space.
+            if (hasContent(before) && !snapshot("What was here before a backup was restored")) {
+              unkeep(gd);
+              toast(SAVE_FAILED);
+              render();
+              return;
+            }
+            data = normalize(incoming);
+            delete data.app;
+            delete data.savedAt;
+            // A backup with no AI key doesn't take away this phone's key (and the blocks on it).
+            if (!data.settings.aiKey && before.settings.aiKey) {
+              data.settings.aiKey = before.settings.aiKey;
+              data.settings.balance = before.settings.balance;
+              data.settings.teachGift = before.settings.teachGift;
+            }
+            if (!save()) {
+              // Nothing was written, so the phone still has what it had: show that, not a backup that's gone on restart.
+              data = before;
+              unkeep(gd);
+              render();
+              return;
+            }
+            setTab("jobs");
+            toast("Restored");
+          });
+        })(sheet.data);
         break;
       case "wipe":
         if (isDevTab()) break;
-        confirmThen("Delete everything?", "Every job, your resume and every letter on this phone. A copy is kept on this phone for 30 days, so you can bring it back from More, and you can clear that copy there. Save a backup first if you want one to keep.", "Delete everything", function () { wipe(); });
+        confirmThen("Delete everything?", "Every job, your resume and every letter on this phone. A copy is kept on this phone for 30 days, so you can bring it back from More, and you can clear that copy there. Save a backup first if you want one to keep.", "Delete everything", function () {
+          var had = hasContent(data);
+          guardDelete("everything in Job Hunt Life", had ? "everything" : null, "Everything in the app", had ? keepCopy() : null).then(function (gd) {
+            if (!gd) return;
+            wipe(false, gd);
+            render();
+          });
+        });
         break;
       case "toast-undo": runToastUndo(); break;
       case "undo-bring":
@@ -1789,16 +1952,25 @@
           if (!u) return;
           if (!hasContent(data)) { undo(n); return; }
           confirmThen("Bring back this copy?", "It replaces what's in the app now (" + undoSummary(data) + "). What's here now is kept as an undo copy too.", "Bring it back", function () {
-            var i = undoList().map(function (s) { return s.at; }).indexOf(u.at);
-            if (i >= 0) undo(i);
+            // It replaces what's here: the delete PIN first, and a copy of what's here in Recently deleted.
+            guardDelete("what's in the app now (the copy replaces it)", "everything", "What was here before a copy was brought back", keepCopy(), "Bring it back").then(function (gd) {
+              if (!gd) return;
+              var i = undoList().map(function (s) { return s.at; }).indexOf(u.at);
+              if (i < 0 || !undo(i)) unkeep(gd);
+              render();
+            });
           });
         })(+el.dataset.i);
         break;
       case "undo-clear":
         if (isDevTab()) break;
         confirmThen("Clear the undo copy?", "What was deleted can't be brought back after this.", "Clear", function () {
-          clearUndo();
-          toast("Undo copy cleared");
+          guardDelete("the undo copy", null, null, null, "Clear").then(function (gd) {
+            if (!gd) return;
+            clearUndo();
+            render();
+            toast("Undo copy cleared");
+          });
         });
         break;
       case "confirm-yes":

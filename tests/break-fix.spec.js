@@ -159,7 +159,9 @@ test('a restore that cannot be saved keeps what the phone has, instead of showin
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Restore from a backup' }).click()]);
   await chooser.setFiles(file);
   await page.getByRole('button', { name: 'Restore', exact: true }).click();
-  await expect(page.locator('#toast')).toHaveText("Couldn't save. Your phone may be out of space.");
+  // Delete protection keeps a copy of what's here in Recently deleted before a restore replaces it; with no room for
+  // that copy the restore stops there, and the message says nothing was deleted.
+  await expect(page.locator('#toast')).toContainText('nothing was deleted');
   await tab(page, 'Jobs').click();
   await expect(page.getByRole('button', { name: /Acme/ })).toBeVisible();
   await expect(page.getByText('Zed Corp')).toHaveCount(0);

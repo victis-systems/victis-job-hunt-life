@@ -4,7 +4,7 @@ Job Hunt Life is a free app for anyone looking for a better job, especially hour
 
 NO TRACKING
 
-There's no account to make, no ads and no analytics. What you type stays on your phone. Victis can't see it, and no one else can either.
+There's no account to make, no ads and no analytics. What you type stays on your phone. Victis can't see it, and no one else can either. Delete protection: an optional PIN before anything is deleted, and Recently deleted keeps what you delete for 30 days, on this phone only.
 
 Questions about privacy: victis.systems@gmail.com
 
@@ -27,7 +27,7 @@ WHAT YOU DO IN IT
 
 WHAT MAKES IT DIFFERENT
 
-Based on a search of F-Droid's public library on 12/4/2026, we found no other app that tracks your job applications, with where each one stands, follow-up dates, your contact and an interview checklist, and also builds a resume from simple forms and saves it as both a PDF and a Word file, with cover letters in the same app. Job Hunt Life asks for one permission, internet, used only by the optional writing helper and Report a bug, when you tap them. It collects no data, has no account and no tracking, uses no Google services, works with no connection, and runs no background service, so it doesn't drain your battery when it's closed.
+Based on a search of F-Droid's public library on 12/4/2026, we found no other app that tracks your job applications, with where each one stands, follow-up dates, your contact and an interview checklist, and also builds a resume from simple forms and saves it as both a PDF and a Word file, with cover letters in the same app. Its one permission, internet, is used only by the writing helper and Report a bug. It uses no Google services and runs no background service, so it doesn't drain your battery when it's closed.
 
 NON-FREE NETWORK
 

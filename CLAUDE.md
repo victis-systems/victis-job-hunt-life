@@ -24,6 +24,22 @@ interview list and video links). Data is kept in `localStorage` under `jobHuntLi
 - **Built for F-Droid.** Follow `.github/fdroid/F-DROID.md` (master in the victis-systems repo). The F-Droid check runs
   on every pull request: keep it green.
 - **Never name the developer's past employer** anywhere a user can see it.
+- **Delete protection** (Derek, 2026-12-08: "Add it to all apps"). Delete protection: an optional PIN before anything
+  is deleted, and Recently deleted keeps what you delete for 30 days, on this phone only (the website and the Victis
+  Dev tab say "on this device only"). `victis-delete-guard.js` is an unchanged copy of `_kits/delete-guard/web/`, loaded
+  with its own `<script src>` and listed in `sw.js` (localStorage keys `victis-delete-guard.victis-job-hunt-life.*`;
+  the PIN is kept only as a PBKDF2 hash). Every delete goes through `guardDelete()` in `index.html`: the app's own
+  "are you sure" (unchanged), then the PIN (`allow`), then a copy in Recently deleted (`keep`; if it can't be written,
+  nothing is deleted), then the undo copy (unchanged), then the delete. It covers deleting a job, a cover letter, a
+  resume part (work history, school, volunteer), a skill or certificate chip, Delete everything, restoring a backup
+  over the app, and bringing back an undo copy over what's here; removing the AI key and clearing the undo copy ask
+  the PIN only and keep nothing (the AI key, its balance and teach gift are never in Recently deleted). Not deletes:
+  editing, status changes, toggling a starter line in "Ideas for this job", and turning off Help teach the Victis AI
+  (a privacy choice that must always work). Delete everything's toast Undo also drops its Recently deleted copy.
+  `restoreDeleted()` puts a job or letter back by id, a resume part at its old place, a chip back in its list, and
+  everything back whole when the app is empty (this phone's AI key stays) or added back by id when it isn't. More has
+  the Delete protection card after Report a bug, also inside Victis Dev; Back closes its sheets first. Recently
+  deleted never goes in a backup file. Tests: `tests/delete-guard.spec.js`.
 
 ## The one network call: the writing helper (AI block)
 

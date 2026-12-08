@@ -1,6 +1,6 @@
 # Job Hunt Life Privacy Policy
 
-Last updated: December 7, 2026
+Last updated: December 8, 2026
 
 Job Hunt Life is a free Android app from Victis. The short version: what you type stays on your phone. The only times
 anything leaves it are when you tap the optional writing helper, and then only the words you chose, or when you send a
@@ -90,6 +90,13 @@ So a mistaken tap can be fixed, "Delete everything in the app" (and restoring a 
 keeps an undo copy of your jobs, resume and letters on your phone only, for 30 days. It never leaves your phone, is
 never put in a backup file and never holds your AI key. Bring it back, or clear it for good, under "Bring back what was
 deleted" in More. After 30 days it's deleted on its own. Clearing the app's storage or uninstalling deletes it too.
+
+Delete protection: an optional PIN before anything is deleted, and Recently deleted keeps what you delete for 30 days,
+on this phone only. Both are under More. The PIN is kept only as a scrambled check value (PBKDF2), never as the PIN
+itself, and after 5 wrong tries in a row there's a short wait before the next try. If you forget it, "Forgot the PIN?"
+turns it off by itself after 24 hours. Recently deleted never goes in a backup file, everything in it is deleted after
+30 days, and "Empty now" deletes it right away. It never holds your AI key. In the web version, both are kept on this
+device only, in your browser's storage.
 
 ## Changes to this policy
 
