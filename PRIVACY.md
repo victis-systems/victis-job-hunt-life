@@ -94,3 +94,7 @@ deleted" in More. After 30 days it's deleted on its own. Clearing the app's stor
 ## Changes to this policy
 
 If this policy changes, we'll update this page and the date at the top.
+
+## Contact
+
+Questions about this policy? Email victis.systems@gmail.com.
