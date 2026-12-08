@@ -92,7 +92,8 @@ test('More has Delete protection; a wrong PIN deletes nothing, the right one del
   expect(now.jobs.find((j) => j.id === 'j2')).toEqual(before.jobs[1]);
   expect(await trashItems(page)).toEqual([]);
   expect(errors).toEqual([]);
-  expect(blocked).toEqual([]);
+  // With an AI key the app reads its Help teach the Victis AI choice from the brain at start (blocked here); nothing else.
+  expect(blocked.filter((u) => u !== 'https://systems-api.victis.systems/api/teach')).toEqual([]);
 });
 
 test('a letter, a resume part and a skill each go to Recently deleted and come back where they were', async ({ page, errors }) => {

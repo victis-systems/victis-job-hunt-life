@@ -13,7 +13,8 @@ phone with patchy data. No account, no ads, no tracking, no Google.
 - **Optional writing helper** (AI blocks) to polish wording or draft a letter for one job posting. It's the only part
   that goes online, and it never sends your name or contact details. Nothing it sends is kept unless you turn on
   Help teach the Victis AI in More (off by default), which keeps what's sent and the answer for up to a year under an
-  anonymous id and gives a one-time 3¢ free start.
+  anonymous id and gives a one-time 3¢ free start to a person signed in to a Victis account. The choice is kept on
+  the Victis brain with the person, so reinstalling doesn't reset it.
 
 Web version: https://job-hunt-life.victis.systems/ · Build notes: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 

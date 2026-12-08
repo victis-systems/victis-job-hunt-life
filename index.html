@@ -138,9 +138,11 @@
  * (or their job history and a pasted job posting, for a letter draft) to the Victis brain at
  * https://systems-api.victis.systems, paid with AI blocks, and gets new wording back. It never sends their name,
  * phone, email or city. Only if the person turns on "Help teach the
- * Victis AI" (off by default, kept on this phone under victis.teachBrain) does a request carry teach: true, which lets
- * the server keep what was sent and the answer for up to a year under an anonymous id, and gives a one-time 3¢ free
- * start. Turning it off deletes everything this app taught (DELETE /api/ai/teach).
+ * Victis AI" (off by default) does a request carry teach: true, which lets the server keep what was sent and the answer
+ * for up to a year under an anonymous id, and gives a one-time 3¢ free start to a person signed in to a Victis account.
+ * The choice is kept on the brain with the person (GET /api/teach, PUT /api/teach/job; Derek, 2026-12-08), so
+ * reinstalling doesn't reset it; victis.teachBrain on this phone is the copy used offline. Turning it off deletes
+ * everything this app taught (PUT /api/teach/job { on: false }).
  *
  * Report a bug (in More) sends the person's words, the app version and the Android version to the Victis bug intake
  * (https://bugs.victis.systems/report, victis-report-bug.js), only when they tap Send. A report written with no
@@ -154,8 +156,12 @@
   var APP_VERSION = "1.0.1";
   var BRAIN = "https://systems-api.victis.systems/api";
   var BRAIN_WAIT = 90000;
-  // "Help teach the Victis AI": off unless the person turns it on. Kept only on this phone, outside the backup.
+  // "Help teach the Victis AI": off unless the person turns it on. Kept on the brain with the person; this phone keeps a
+  // copy for offline use, outside the backup. SYNC_KEY marks a change the brain hasn't got yet.
   var TEACH_KEY = "victis.teachBrain";
+  var TEACH_APP = "job";
+  var SYNC_KEY = "victis.teachSyncPending";
+  // An off that older versions couldn't send yet; read once at start and turned into SYNC_KEY.
   var FORGET_KEY = "victis.teachForgetPending";
   var TEACH_THANKS = "Thanks for helping teach the Victis AI. You got 3¢ of free AI, one time.";
   var Docs = window.JobDocs, Help = window.JobHelp;
@@ -1182,48 +1188,78 @@
     var c = Math.round(Number(g.centsLeft || 0) * 10) / 10;
     return '<p class="faint">Free start left: ' + esc(String(c)) + "¢</p>";
   }
-  /** Deletes everything this app taught. Resolves true when the server confirmed it. */
-  function forgetTaught() {
-    if (!data.settings.aiKey) { writeLocal(FORGET_KEY, null); return Promise.resolve(true); }
-    return brain("DELETE", "/ai/teach").then(function (r) {
-      if (r.status >= 200 && r.status < 300) { writeLocal(FORGET_KEY, null); return true; }
-      writeLocal(FORGET_KEY, "1");
+  /** Sets the switch on this phone only. */
+  function setLocalTeach(on) { writeLocal(TEACH_KEY, on ? "1" : null); }
+  /**
+   * Sends the switch as it is on this phone to the brain (PUT /api/teach/job). Off deletes everything this app taught.
+   * Resolves true when the brain has it; otherwise the change stays marked and is sent again later.
+   */
+  function pushTeach() {
+    if (!data.settings.aiKey) { writeLocal(SYNC_KEY, null); return Promise.resolve(true); }
+    var on = teachOn();
+    return brain("PUT", "/teach/" + TEACH_APP, { on: on }).then(function (r) {
+      if (r.status >= 200 && r.status < 300) {
+        if (teachOn() === on) writeLocal(SYNC_KEY, null);
+        return true;
+      }
+      writeLocal(SYNC_KEY, "1");
       return false;
     });
   }
-  /** A delete that couldn't reach the server last time is tried again before the next AI call and at app start. */
-  function forgetIfPending() {
-    if (readLocal(FORGET_KEY) !== "1") return Promise.resolve(true);
-    return forgetTaught();
+  /** A change that couldn't reach the brain last time is sent before the next AI call and at app start. */
+  function pushIfPending() {
+    if (readLocal(SYNC_KEY) !== "1") return Promise.resolve(true);
+    return pushTeach();
+  }
+  /**
+   * At start: a change not sent yet goes to the brain; otherwise the brain's stored choice is the truth and this phone
+   * follows it. With nothing stored and the switch on here, it's sent. Offline, the phone's copy stays as it is.
+   */
+  function syncTeach() {
+    if (!data.settings.aiKey) return Promise.resolve(true);
+    if (readLocal(SYNC_KEY) === "1") return pushTeach();
+    return brain("GET", "/teach").then(function (r) {
+      var choices = r.status === 200 && r.body.choices && typeof r.body.choices === "object" ? r.body.choices : null;
+      if (!choices) return false;
+      var c = choices[TEACH_APP];
+      if (typeof c === "boolean") {
+        if (c !== teachOn() && readLocal(SYNC_KEY) !== "1") {
+          setLocalTeach(c);
+          if (tab === "more" && !sheet) render();
+        }
+        return true;
+      }
+      return teachOn() ? pushTeach() : true;
+    });
+  }
+  /** An AI answer says what the brain has stored for this app; the switch follows it unless a change is waiting. */
+  function followBrain(choice) {
+    if (typeof choice === "boolean" && readLocal(SYNC_KEY) !== "1" && choice !== teachOn()) setLocalTeach(choice);
   }
   function setTeach(on) {
-    if (on) {
-      writeLocal(TEACH_KEY, "1");
-      flash = { place: "teach", kind: "ok", text: "On. Thanks for helping teach the Victis AI." };
-      render();
-      return;
-    }
-    writeLocal(TEACH_KEY, null);
-    if (!data.settings.aiKey) {
-      writeLocal(FORGET_KEY, null);
+    setLocalTeach(on);
+    if (!on && !data.settings.aiKey) {
+      writeLocal(SYNC_KEY, null);
       flash = { place: "teach", kind: "ok", text: "Turned off." };
       render();
       return;
     }
-    writeLocal(FORGET_KEY, "1");
-    flash = { place: "teach", kind: "ok", text: "Turning off…" };
+    writeLocal(SYNC_KEY, "1");
+    flash = on ? { place: "teach", kind: "ok", text: "On. Thanks for helping teach the Victis AI." } : { place: "teach", kind: "ok", text: "Turning off…" };
     render();
-    forgetTaught().then(function (ok) {
+    // Turning on makes the AI key if there isn't one yet (that costs nothing), so the brain can keep the choice.
+    (on ? ensureKey() : Promise.resolve(true)).then(pushTeach).then(function (ok) {
+      if (on) return;
       flash = ok ? { place: "teach", kind: "ok", text: "Turned off. Everything this app taught the Victis AI was deleted." }
         : { place: "teach", kind: "error", text: "Turned off. Couldn't reach the Victis server just now, so what this app taught will be deleted the next time the app is online." };
       render();
-    });
+    }, function () {});
   }
   function teachHtml() {
     var on = teachOn();
     return '<h3 style="margin-top:18px">Help teach the Victis AI</h3>' +
       '<label class="check" style="font-weight:700;font-size:18px"><input type="checkbox" id="f-teach"' + (on ? " checked" : "") + ' /> Help teach the Victis AI</label>' +
-      '<p class="small">Off unless you turn it on. When it\'s on, the words the writing helper sends to the AI and the new wording it gets back are kept on the Victis server for up to a year to make the AI better. They\'re kept under an anonymous id, with no name, email, phone number or time of day. The first time you use AI with this on, you get 3¢ of free AI, one time only. With it on, AI paid with blocks goes further: a block holds 75¢ of AI instead of 50¢. Turn it off any time and everything this app taught is deleted right away.</p>' +
+      '<p class="small">Off unless you turn it on. When it\'s on, the words the writing helper sends to the AI and the new wording it gets back are kept on the Victis server for up to a year to make the AI better. They\'re kept under an anonymous id, with no name, email, phone number or time of day. The first time you use AI with this on while signed in to your Victis account, you get 3¢ of free AI, one time only. Your sharing choice is kept with your Victis account so it stays the same after reinstalling. With it on, AI paid with blocks goes further: a block holds 75¢ of AI instead of 50¢. Turn it off any time and everything this app taught is deleted right away.</p>' +
       flashHtml("teach");
   }
 
@@ -1291,7 +1327,7 @@
    */
   function askAi(job) {
     if (!data.settings.aiKey && !teachOn()) {
-      flash = { place: job.place, kind: "error", text: "The writing helper uses AI blocks. Add a block code in More first. Everything else in the app is free. Or turn on Help teach the Victis AI in More for 3¢ of free AI, one time.", toMore: true };
+      flash = { place: job.place, kind: "error", text: "The writing helper uses AI blocks. Add a block code in More first. Everything else in the app is free. Or turn on Help teach the Victis AI in More, signed in to your Victis account, for 3¢ of free AI, one time.", toMore: true };
       render();
       return;
     }
@@ -1305,8 +1341,9 @@
     render();
     var words = privateWords();
     var teach = false;
-    ensureKey().then(forgetIfPending).then(function () {
-      var body = { input: hidePrivate(job.input, words) };
+    ensureKey().then(pushIfPending).then(function () {
+      // teachChoice: this app reads the choice kept on the brain, so the brain goes by that, not by teach alone.
+      var body = { input: hidePrivate(job.input, words), teachChoice: true };
       // Only when the person turned on Help teach the Victis AI. Never for any other reason.
       teach = teachOn();
       if (teach) body.teach = true;
@@ -1314,6 +1351,7 @@
     }).then(function (r) {
       busy.ai = null;
       if (typeof r.body.balance === "number") { data.settings.balance = r.body.balance; save(); }
+      followBrain(r.body.teachChoice);
       var gift = r.body.teachGift && typeof r.body.teachGift === "object" ? r.body.teachGift : null;
       if (gift) keepGift(gift);
       var thanks = !!(gift && gift.givenNow === true);
@@ -1325,7 +1363,7 @@
       }
       if (thanks) toast(TEACH_THANKS);
       var msg = r.status === 200 ? clean(reply) || "Nothing came back. You weren't charged."
-        : r.status === 402 ? (teach && typeof r.body.error === "string" && r.body.error) || "You're out of AI credits. Add a block code in More."
+        : r.status === 402 ? ((teach || r.body.needsSignIn) && typeof r.body.error === "string" && r.body.error) || "You're out of AI credits. Add a block code in More."
         : (typeof r.body.error === "string" && r.body.error) || "The writing helper didn't work this time. You weren't charged.";
       flash = { place: job.place, kind: "error", text: msg, toMore: r.status === 402 };
       render();
@@ -1339,16 +1377,20 @@
   function redeem(code) {
     code = clean(code);
     if (!code) { flash = { place: "more", kind: "error", text: "Type the block code first." }; render(); return; }
+    // A link code from victis.systems/blocks (VL-XXXXX-XXXXX) links this app to the person's Victis account instead.
+    var isLink = /^VL[\s-]?[0-9A-Z]{5}/i.test(code);
     busy.redeem = true;
     render();
-    ensureKey().then(function () { return brain("POST", "/wallet/redeem", { code: code }); }).then(function (r) {
+    ensureKey().then(function () { return brain("POST", isLink ? "/wallet/link" : "/wallet/redeem", { code: code }); }).then(function (r) {
       busy.redeem = false;
       if (r.status === 200) {
         data.settings.balance = r.body.balance;
         save();
-        flash = { place: "more", kind: "ok", text: "Added. " + creditsText(r.body.balance) + "." };
+        flash = { place: "more", kind: "ok", text: (isLink ? "Linked to your Victis account. " : "Added. ") + creditsText(r.body.balance) + "." };
+        // Linked: the account's stored choice is the one that counts now.
+        if (isLink) syncTeach().then(function () { if (tab === "more" && !sheet) render(); });
       } else {
-        flash = { place: "more", kind: "error", text: r.body.error || "That code didn't work." };
+        flash = { place: "more", kind: "error", text: r.body.error || (isLink ? "That link code didn't work." : "That code didn't work.") };
       }
       render();
     }, function (err) {
@@ -1376,6 +1418,7 @@
       '<label for="f-code">Add a block code</label>' +
       '<div class="row"><input type="text" id="f-code" autocomplete="off" autocapitalize="characters" placeholder="VB-XXXX-XXXX-XXXX-XXXX" style="flex:1;min-width:200px" />' +
       '<button class="btn primary" data-act="redeem"' + (busy.redeem ? " disabled" : "") + ">" + (busy.redeem ? "Adding…" : "Add") + "</button></div>" +
+      '<p class="faint">Have a Victis account? Make a link code at victis.systems/blocks and type it here to use your account\'s blocks.</p>' +
       (s.aiKey ? '<div class="row" style="margin-top:8px"><button class="btn ghost" data-act="refresh-balance">Check balance</button></div>' +
         '<p class="faint">Your AI key: <span style="user-select:all;word-break:break-all">' + esc(s.aiKey) + "</span>. Keep it to move your blocks to a new phone.</p>" +
         '<label for="f-key">Use an AI key from another phone</label><div class="row"><input type="text" id="f-key" autocomplete="off" style="flex:1;min-width:200px" placeholder="vk_..." /><button class="btn" data-act="use-key">Use</button></div>'
@@ -1409,7 +1452,7 @@
     }
 
     html += '<h2>About</h2><div class="card small">' +
-      '<p style="margin-top:0">Job Hunt Life is a Victis app. No account, no ads, no tracking, no Google. Everything you type stays on this phone. The writing helper sends only what you choose, and nothing it sends is kept unless you turn on Help teach the Victis AI.</p>' +
+      '<p style="margin-top:0">Job Hunt Life is a Victis app. No account, no ads, no tracking, no Google. Everything you type stays on this phone. The writing helper sends only what you choose, and nothing it sends is kept unless you turn on Help teach the Victis AI. Your sharing choice is kept with your Victis account so it stays the same after reinstalling.</p>' +
       "<p>Report a bug sends your words, the app version and the Android version to the Victis bug intake (bugs.victis.systems), only when you tap Send. A report written with no connection waits on your phone and goes when it's back online.</p>" +
       "<p>Questions about privacy: victis.systems@gmail.com</p>" +
       "<p>After Delete everything, a copy stays on this phone for 30 days so you can bring it back here in More. You can clear that copy any time.</p>" +
@@ -1867,7 +1910,7 @@
         data.settings.teachGift = null;
         save();
         brain("GET", "/wallet").then(function (r) {
-          if (r.status === 200) { data.settings.balance = r.body.balance; keepGift(r.body.teachGift); save(); flash = { place: "more", kind: "ok", text: "Key added. " + creditsText(r.body.balance) + "." }; }
+          if (r.status === 200) { data.settings.balance = r.body.balance; keepGift(r.body.teachGift); save(); flash = { place: "more", kind: "ok", text: "Key added. " + creditsText(r.body.balance) + "." }; syncTeach().then(function () { if (tab === "more" && !sheet) render(); }); }
           else flash = { place: "more", kind: "error", text: r.body.error || "Saved the key, but couldn't check it right now." };
           render();
         });
@@ -1879,8 +1922,9 @@
             if (!gd || !data.settings.aiKey) return;
             // Delete what this key taught first: once the key is gone, it can't be asked for again.
             var oldKey = data.settings.aiKey;
-            brain("DELETE", "/ai/teach", undefined, oldKey).then(function () { return brain("DELETE", "/key", undefined, oldKey); });
-            writeLocal(FORGET_KEY, null);
+            // Only this app's teaching (?app=job): a key linked to a Victis account mustn't turn off the other apps'.
+            brain("DELETE", "/ai/teach?app=" + TEACH_APP, undefined, oldKey).then(function () { return brain("DELETE", "/key", undefined, oldKey); });
+            writeLocal(SYNC_KEY, null);
             data.settings.aiKey = null;
             data.settings.balance = null;
             data.settings.teachGift = null;
@@ -1994,8 +2038,10 @@
   // Report a bug: a report that waited for a connection goes now, or when the phone is back online.
   if (window.VictisReportBug) window.VictisReportBug.init({ app: "victis-job-hunt-life", name: "Job Hunt Life", version: APP_VERSION });
 
-  // A delete of what this app taught that couldn't reach the server last time: try again now.
-  if (readLocal(FORGET_KEY) === "1" && data.settings.aiKey) forgetIfPending();
+  // Help teach the Victis AI follows the choice kept on the brain: a change that couldn't be sent last time goes now,
+  // otherwise the brain's stored choice is read. An off from an older version that never reached the server is sent too.
+  if (readLocal(FORGET_KEY) === "1") { writeLocal(FORGET_KEY, null); if (!teachOn()) writeLocal(SYNC_KEY, "1"); }
+  if (data.settings.aiKey) syncTeach();
 
   // Offline for the web version: the service worker keeps the app's files on the phone. Not used in the Android app.
   if ("serviceWorker" in navigator && location.protocol === "https:" && location.hostname !== "localhost") {

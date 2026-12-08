@@ -42,14 +42,18 @@ when you tap a ✨ button and have AI blocks.
 
 ## Help teach the Victis AI (optional, off by default)
 
-In More there's a switch called Help teach the Victis AI. It's off unless you turn it on, and the choice is kept only
-on your phone.
+In More there's a switch called Help teach the Victis AI. It's off unless you turn it on.
+
+Your sharing choice is kept with your Victis account so it stays the same after reinstalling. (Without a Victis
+account it's kept with this app's AI key on the Victis server, and the app keeps a copy on your phone for when it's
+offline. Only the app, on or off, and when it was set are kept.)
 
 - **When it's on:** the words the writing helper sends to the AI and the new wording it gets back are kept on the
   Victis server for up to a year to make the AI better. They're kept under an anonymous id made from your AI key, with
   only the day. No name, email, phone number or time of day is kept with them.
-- **Free start:** the first time you use the writing helper with it on, you get 3¢ of free AI, one time only. It's
-  never refilled. After that the writing helper uses AI blocks as usual.
+- **Free start:** the first time you use the writing helper with it on while signed in to your Victis account (type a
+  link code from victis.systems/blocks where More asks for a block code), you get 3¢ of free AI, one time only, per
+  account. It's never refilled, and reinstalling doesn't give it again. After that the writing helper uses AI blocks as usual.
 - **Turning it off:** everything this app taught is deleted from the server right away. If your phone is offline, the
   app deletes it the next time it's online. Removing your AI key in More deletes it too.
 

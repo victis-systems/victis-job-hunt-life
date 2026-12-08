@@ -37,7 +37,7 @@ The writing helper is optional and paid with AI blocks. It never runs until you 
 • Where it goes: the Victis server, which uses the Anthropic API to write the new wording.
 • What comes back: the new wording, and nothing else. You choose to use it or keep yours.
 • Why it's online: the brain behind it took 1.5 years to build, and keeping it on the server stops it being copied.
-• Help teach the Victis AI: a switch in More, off by default. Only if you turn it on, what the writing helper sends and the answer are kept on the Victis server for up to a year to make the AI better, under an anonymous id with no name, email, phone number or time of day. The first time you use it, you get 3¢ of free AI, one time only. Turn it off and everything the app taught is deleted.
+• Help teach the Victis AI: a switch in More, off by default. Only if you turn it on, what the writing helper sends and the answer are kept on the Victis server for up to a year to make the AI better, under an anonymous id with no name, email, phone number or time of day. The first time you use it while signed in to your Victis account, you get 3¢ of free AI, one time only. Your sharing choice is kept with your Victis account so it stays the same after reinstalling. Turn it off and everything the app taught is deleted.
 • Report a bug (in More): sends your words, the app version and the Android version to the Victis bug intake (bugs.victis.systems), only when you tap Send. A report written with no connection waits on your phone and goes when it's back online. The intake's code is in a private repo.
 
 Built to help people take the next step toward a better job.

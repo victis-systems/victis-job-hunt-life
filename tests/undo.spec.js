@@ -55,7 +55,8 @@ test('delete everything keeps an undo copy, and the toast Undo brings every job,
   expect(after.settings.aiKey).toBe('vk_testkey123456');
   expect(await undoCopies(page)).toBeNull();
   expect(errors).toEqual([]);
-  expect(blocked).toEqual([]);
+  // With an AI key the app reads its Help teach the Victis AI choice from the brain at start (blocked here); nothing else.
+  expect(blocked.filter((u) => u !== 'https://systems-api.victis.systems/api/teach')).toEqual([]);
 });
 
 test('More shows what was deleted after a restart, brings it back, and Clear the undo copy deletes it', async ({ page, errors }) => {
