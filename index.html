@@ -51,7 +51,7 @@
     .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .spread { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .btn { min-height: 52px; padding: 10px 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--card2); font-weight: 600; }
-    .btn.primary { background: var(--accent2); border-color: transparent; color: #fff; }
+    .btn.primary { background: var(--accent); border-color: transparent; color: #0d1117; }
     .btn.big { width: 100%; font-size: 18px; min-height: 60px; }
     .btn.ghost { background: transparent; }
     .btn.danger { color: var(--danger); border-color: #5a2b2b; background: transparent; }
@@ -69,7 +69,7 @@
     .check input { width: 26px; height: 26px; accent-color: var(--accent2); }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; }
     .chip { min-height: 48px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card2); }
-    .chip.on { background: var(--accent2); border-color: transparent; color: #fff; }
+    .chip.on { background: var(--accent); border-color: transparent; color: #0d1117; font-weight: 600; }
     .status-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .status-pick .chip { border-radius: 12px; font-weight: 600; }
     .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 14px; font-weight: 700; color: #0d1117; }
@@ -84,6 +84,8 @@
     .warn { color: var(--warm); font-weight: 600; }
     .notice { background: #12302a; border: 1px solid #23624f; border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
     .error { background: #3a1b1b; border: 1px solid #6a2e2e; border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+    input.missing { border-color: var(--danger); }
+    .learn a { display: block; padding: 11px 0; }
     .back { min-height: 48px; padding: 6px 4px; border: 0; background: none; color: var(--accent); font-weight: 600; }
     .link { border: 0; background: none; color: var(--accent); padding: 8px 0; min-height: 44px; font-weight: 600; text-align: left; }
     .section-btn { display: flex; width: 100%; justify-content: space-between; align-items: center; text-align: left; min-height: 64px; padding: 12px 16px; margin: 8px 0; border-radius: var(--radius); border: 1px solid var(--line); background: var(--card); }
@@ -703,6 +705,7 @@
   function viewJobEdit() {
     var d = draft;
     var html = backBtn("Cancel") + "<h1>" + (d.id ? "Edit job" : "Add a job") + "</h1>";
+    html += flashHtml("job-edit");
     html += field("Company", "company", d.company, "text", "Who you applied to", true);
     html += field("Job title", "role", d.role, "text", "Like cashier or warehouse associate", true);
     html += field("Where you found it", "where", d.where, "text", "A website, a sign, a friend, walked in");
@@ -723,7 +726,6 @@
     html += field("Email", "contactEmail", d.contactEmail, "email");
     html += field("Pay", "pay", d.pay, "text", "Like $17 an hour");
     html += '<label for="f-notes">Notes</label><textarea id="f-notes" data-d="notes" placeholder="Anything to remember">' + esc(d.notes) + "</textarea>";
-    html += flashHtml("job-edit");
     html += '<div style="margin-top:18px"><button class="btn primary big" data-act="save-job">Save</button></div>';
     return html;
   }
@@ -739,6 +741,13 @@
     if (!clean(d.company) || !clean(d.role)) {
       flash = { place: "job-edit", kind: "error", text: "Add the company and the job title." };
       render();
+      var first = null;
+      ["company", "role"].forEach(function (k) {
+        var el = document.getElementById("f-" + k);
+        if (el && !clean(d[k])) { el.classList.add("missing"); first = first || el; }
+      });
+      window.scrollTo(0, 0);
+      if (first) first.focus();
       return;
     }
     var j = d.id ? findJob(d.id) : null;
@@ -1406,9 +1415,13 @@
     var html = "<h1>More</h1>";
     html += "<h2>Learn</h2><div class=\"card\">";
     Help.VIDEOS.forEach(function (v) {
-      html += '<p style="margin:8px 0"><a href="' + esc(v.url) + '" target="_blank" rel="noopener noreferrer">' + esc(v.name) + "</a></p>";
+      html += '<p class="learn" style="margin:0"><a href="' + esc(v.url) + '" target="_blank" rel="noopener noreferrer">' + esc(v.name) + "</a></p>";
     });
     html += '<p class="faint">These open YouTube in your browser.</p></div>';
+
+    html += '<h2>Backup</h2><div class="card"><p class="small" style="margin-top:0">Your jobs, resume and letters live only on this phone. Save a backup file now and then, and keep it somewhere safe.</p>' +
+      '<div class="row"><button class="btn" data-act="export">Save a backup</button><button class="btn ghost" data-act="import">Restore from a backup</button></div>' +
+      '<input type="file" id="f-import" accept="application/json,.json" style="display:none" /></div>';
 
     html += '<h2>Writing helper <span class="faint">(optional)</span></h2><div class="card">' +
       '<p class="small" style="margin-top:0">Stuck on wording? The writing helper can polish what you wrote or draft a cover letter for one job posting. It only helps with job hunting. The rest of the app works with no internet.</p>' +
@@ -1416,18 +1429,14 @@
       (typeof s.balance === "number" ? "<p><b>" + esc(creditsText(s.balance)) + "</b></p>" : '<p class="soft small">No AI blocks added yet.</p>') +
       giftHtml() +
       '<label for="f-code">Add a block code</label>' +
-      '<div class="row"><input type="text" id="f-code" autocomplete="off" autocapitalize="characters" placeholder="VB-XXXX-XXXX-XXXX-XXXX" style="flex:1;min-width:200px" />' +
+      '<div class="row"><input type="text" id="f-code" autocomplete="off" autocapitalize="characters" placeholder="Starts with VB-" style="flex:1;min-width:200px" />' +
       '<button class="btn primary" data-act="redeem"' + (busy.redeem ? " disabled" : "") + ">" + (busy.redeem ? "Adding…" : "Add") + "</button></div>" +
       '<p class="faint">Have a Victis account? Make a link code at victis.systems/blocks and type it here to use your account\'s blocks.</p>' +
       (s.aiKey ? '<div class="row" style="margin-top:8px"><button class="btn ghost" data-act="refresh-balance">Check balance</button></div>' +
         '<p class="faint">Your AI key: <span style="user-select:all;word-break:break-all">' + esc(s.aiKey) + "</span>. Keep it to move your blocks to a new phone.</p>" +
-        '<label for="f-key">Use an AI key from another phone</label><div class="row"><input type="text" id="f-key" autocomplete="off" style="flex:1;min-width:200px" placeholder="vk_..." /><button class="btn" data-act="use-key">Use</button></div>'
-        : '<label for="f-key">Have an AI key from another phone?</label><div class="row"><input type="text" id="f-key" autocomplete="off" style="flex:1;min-width:200px" placeholder="vk_..." /><button class="btn" data-act="use-key">Use</button></div>') +
+        '<label for="f-key">Use an AI key from another phone</label><div class="row"><input type="text" id="f-key" autocomplete="off" style="flex:1;min-width:200px" placeholder="Starts with vk_" /><button class="btn" data-act="use-key">Use</button></div>'
+        : '<label for="f-key">Have an AI key from another phone?</label><div class="row"><input type="text" id="f-key" autocomplete="off" style="flex:1;min-width:200px" placeholder="Starts with vk_" /><button class="btn" data-act="use-key">Use</button></div>') +
       flashHtml("more") + teachHtml() + "</div>";
-
-    html += '<h2>Backup</h2><div class="card"><p class="small" style="margin-top:0">Your jobs, resume and letters live only on this phone. Save a backup file now and then, and keep it somewhere safe.</p>' +
-      '<div class="row"><button class="btn" data-act="export">Save a backup</button><button class="btn ghost" data-act="import">Restore from a backup</button></div>' +
-      '<input type="file" id="f-import" accept="application/json,.json" style="display:none" /></div>';
 
     var undos = undoList();
     if (undos.length) {

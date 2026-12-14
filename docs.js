@@ -125,9 +125,9 @@
 
   // ---- Templates -----------------------------------------------------------------------------------------
   var TEMPLATES = {
-    clear: { id: "clear", name: "Clear", about: "Clean and modern. Easy to read on a phone or on paper.", font: "Helvetica", bold: "Helvetica-Bold", word: "Arial", size: 11, name: 22, head: 12, center: false, upper: true, gap: 1 },
-    classic: { id: "classic", name: "Classic", about: "Traditional serif look, centered name. Good for offices.", font: "Times-Roman", bold: "Times-Bold", word: "Times New Roman", size: 11.5, name: 20, head: 12, center: true, upper: true, gap: 1 },
-    compact: { id: "compact", name: "Compact", about: "Smaller text and less space, so a long history fits on one page.", font: "Helvetica", bold: "Helvetica-Bold", word: "Arial", size: 10, name: 18, head: 10.5, center: false, upper: true, gap: 0.6 },
+    clear: { id: "clear", name: "Clear", about: "Clean and modern. Easy to read on a phone or on paper.", font: "Helvetica", bold: "Helvetica-Bold", word: "Arial", size: 11, nameSize: 22, head: 12, center: false, upper: true, gap: 1 },
+    classic: { id: "classic", name: "Classic", about: "Traditional serif look, centered name. Good for offices.", font: "Times-Roman", bold: "Times-Bold", word: "Times New Roman", size: 11.5, nameSize: 20, head: 12, center: true, upper: true, gap: 1 },
+    compact: { id: "compact", name: "Compact", about: "Smaller text and less space, so a long history fits on one page.", font: "Helvetica", bold: "Helvetica-Bold", word: "Arial", size: 10, nameSize: 18, head: 10.5, center: false, upper: true, gap: 0.6 },
   };
 
   /** A look by its id; anything else (an old or hand-edited backup) gets the Clear look. */
@@ -251,7 +251,7 @@
     var html = '<div class="paper ' + t.id + '" style="font-family:' + (serif ? "'Times New Roman',Times,serif" : "Helvetica,Arial,sans-serif") + ";font-size:" + t.size + 'pt">';
     blocks.forEach(function (b) {
       var c = t.center && (b.t === "name" || b.t === "contact" || b.t === "heading") ? ' style="text-align:center"' : "";
-      if (b.t === "name") html += '<div class="p-name"' + c + ' style="font-size:' + t.name + "pt" + (t.center ? ";text-align:center" : "") + '">' + esc(b.text) + "</div>";
+      if (b.t === "name") html += '<div class="p-name"' + c + ' style="font-size:' + t.nameSize + "pt" + (t.center ? ";text-align:center" : "") + '">' + esc(b.text) + "</div>";
       else if (b.t === "contact") html += '<div class="p-contact"' + c + ">" + esc(b.text) + "</div>";
       else if (b.t === "heading") html += '<div class="p-head"' + c + ' style="font-size:' + t.head + "pt" + (t.center ? ";text-align:center" : "") + '">' + esc(t.upper ? b.text.toUpperCase() : b.text) + "</div>";
       else if (b.t === "para") html += '<p class="p-para">' + esc(b.text) + "</p>";
@@ -299,10 +299,10 @@
     var lead = t.size * 1.35;
     blocks.forEach(function (b, idx) {
       if (b.t === "name") {
-        room(t.name * 1.3);
-        y -= t.name;
-        text(t.center ? centerX(b.text, t.bold, t.name) : MARGIN, b.text, t.bold, t.name);
-        y -= t.name * 0.35;
+        room(t.nameSize * 1.3);
+        y -= t.nameSize;
+        text(t.center ? centerX(b.text, t.bold, t.nameSize) : MARGIN, b.text, t.bold, t.nameSize);
+        y -= t.nameSize * 0.35;
       } else if (b.t === "contact") {
         wrap(b.text, t.font, t.size, width).forEach(function (ln) {
           room(lead);
@@ -418,7 +418,7 @@
     var t = template(templateId);
     var gap = Math.round(160 * t.gap);
     return blocks.map(function (b) {
-      if (b.t === "name") return para(run(b.text, { bold: true, size: t.name }), { center: t.center, after: 60 });
+      if (b.t === "name") return para(run(b.text, { bold: true, size: t.nameSize }), { center: t.center, after: 60 });
       if (b.t === "contact") return para(run(b.text, { size: t.size }), { center: t.center, after: 20 });
       if (b.t === "heading") return para(run(t.upper ? b.text.toUpperCase() : b.text, { bold: true, size: t.head }), { center: t.center, rule: true, before: gap, after: 80 });
       if (b.t === "para") return para(run(b.text, { size: t.size }), { after: 80 });

@@ -58,6 +58,20 @@ test('filling the forms from empty builds a resume with every part', async ({ pa
   expect(blocked).toEqual([]);
 });
 
+test('the three resume looks are named Clear, Classic and Compact, on the Resume tab and on the resume itself', async ({ page, errors }) => {
+  await start(page, data());
+  await tab(page, 'Resume').click();
+  const looks = page.getByRole('group', { name: 'Resume look' }).getByRole('button');
+  await expect(looks).toHaveText(['Clear', 'Classic', 'Compact']);
+  await page.getByRole('button', { name: 'Classic', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Classic', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'See my resume' }).click();
+  await expect(page.locator('.chips').getByRole('button')).toHaveText(['Clear', 'Classic', 'Compact']);
+  // Each look keeps its own size for the name at the top, apart from what the look is called.
+  expect(await page.evaluate(() => ['clear', 'classic', 'compact'].map((k) => window.JobDocs.TEMPLATES[k].nameSize))).toEqual([22, 20, 18]);
+  expect(errors).toEqual([]);
+});
+
 for (const template of ['clear', 'classic', 'compact']) {
   test(`the ${template} look saves a real PDF and a real Word file with the person's details`, async ({ page, errors, blocked }, testInfo) => {
     await start(page, data({ settings: { template, aiKey: null, balance: null, aiOk: false } }));
