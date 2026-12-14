@@ -27,11 +27,13 @@ All of this is stored only on your phone, inside the app's own storage. It isn't
 
 ## The writing helper (optional, uses AI blocks)
 
-The writing helper can polish what you wrote or draft a cover letter for one job. It only goes online
+The writing helper can polish what you wrote, draft a cover letter for one job, or tighten an interview practice
+answer. It only goes online
 when you tap a ✨ button and have AI blocks.
 
 - **What's sent:** the words you chose to polish (your summary, one job's lines, or a letter), or for a letter draft,
-  the job title, the company, the job posting if you paste it, and your work history, skills, school and certificates.
+  the job title, the company, the job posting if you paste it, and your work history, skills, school and certificates,
+  or for an interview practice answer you ask it to tighten, that answer with the job title and the company.
 - **Never sent:** your name, phone, email, city, or your list of jobs you applied to.
 - **Where it goes:** the Victis server at systems-api.victis.systems, which uses the Anthropic API to write the new
   wording. It goes there because the brain behind it took 1.5 years to build, and keeping it on the server stops it

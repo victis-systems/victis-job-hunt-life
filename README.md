@@ -7,6 +7,8 @@ phone with patchy data. No account, no ads, no tracking, no Google.
 
 - **Track every job you apply for:** where it stands (Applied, Heard back, Interview, Offer, No), who to call, when to
   follow up, and a get-ready list for interviews.
+- **Practice for the interview:** built-in questions that fit the job, a place to write and check each answer, your own
+  notes, and questions to ask them. Offline, kept with the job.
 - **Make a resume with no word editor:** fill simple forms once, tap starter lines for common jobs, pick a look, and
   save a PDF or a Word file.
 - **Write cover letters** from starters that fill in your details.

@@ -101,6 +101,10 @@
     .item-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 16px 14px; margin: 12px 0; }
     .tap-line { display: block; width: 100%; text-align: left; min-height: 52px; padding: 10px 14px; margin: 6px 0; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); }
     .tap-line.on { border-color: var(--accent); }
+    .q-line { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+    .q-line .faint { flex: none; }
+    ul.plain { margin: 6px 0 0; padding-left: 20px; }
+    ul.plain li { margin: 4px 0; }
     .paper-wrap { background: #fff; color: #111; border-radius: 6px; padding: 26px 22px; margin: 12px 0; overflow-x: auto; }
     .paper { line-height: 1.35; }
     .paper .p-name { font-weight: 700; }
@@ -137,7 +141,8 @@
  * PDF or a Word file). Everything is kept on this phone in localStorage. No account, no tracking, no Google.
  *
  * The one optional online part is the writing helper: when the person asks, it sends only the words they chose
- * (or their job history and a pasted job posting, for a letter draft) to the Victis brain at
+ * (or their job history and a pasted job posting, for a letter draft; or one interview practice answer with that
+ * job's title and company) to the Victis brain at
  * https://systems-api.victis.systems, paid with AI blocks, and gets new wording back. It never sends their name,
  * phone, email or city. Only if the person turns on "Help teach the
  * Victis AI" (off by default) does a request carry teach: true, which lets the server keep what was sent and the answer
@@ -155,7 +160,7 @@
 
   var KEY = "jobHuntLife.v1";
   // The app's version, sent with a bug report. Keep it the same as versionName in android-app/android/app/build.gradle.
-  var APP_VERSION = "1.0.1";
+  var APP_VERSION = "1.1.0";
   var BRAIN = "https://systems-api.victis.systems/api";
   var BRAIN_WAIT = 90000;
   // "Help teach the Victis AI": off unless the person turns it on. Kept on the brain with the person; this phone keeps a
@@ -285,10 +290,25 @@
     d.jobs.forEach(function (j) {
       ownId(j);
       if (!STATUSES.some(function (s) { return s.id === j.status; })) j.status = "applied";
-      textFields(j, ["company", "role", "where", "applied", "contactName", "contactPhone", "contactEmail", "pay", "followUp", "interviewDate", "interviewTime", "notes"]);
+      textFields(j, ["company", "role", "where", "applied", "contactName", "contactPhone", "contactEmail", "pay", "followUp", "interviewDate", "interviewTime", "notes", "posting"]);
       j.history = objects(j.history);
       j.history.forEach(function (h) { textFields(h, ["date", "text"]); });
       if (!Array.isArray(j.prep)) j.prep = [];
+      // Interview practice: the person's own questions, and what they wrote for each question. A job that has
+      // none keeps the shape it always had.
+      if (j.ownQs !== undefined) {
+        j.ownQs = objects(j.ownQs);
+        j.ownQs.forEach(function (o) { textFields(o, ["id", "q"]); });
+        j.ownQs = j.ownQs.filter(function (o) { return clean(o.id) && clean(o.q); });
+      }
+      var practice = j.practice && typeof j.practice === "object" && !Array.isArray(j.practice) ? j.practice : {};
+      if (j.practice !== undefined) j.practice = {};
+      Object.keys(practice).forEach(function (k) {
+        var p = practice[k];
+        if (k === "__proto__" || !p || typeof p !== "object" || Array.isArray(p)) return;
+        textFields(p, ["answer", "notes", "tight"]);
+        j.practice[k] = { answer: p.answer || "", notes: p.notes || "", tight: p.tight || "", done: p.done === true, pick: p.pick === true };
+      });
     });
     d.letters.forEach(function (l) {
       ownId(l);
@@ -504,6 +524,12 @@
         if (!PROFILE_LISTS[x.list] || !x.item) return false;
         var list = data.profile[x.list];
         if (!list.some(function (y) { return sameItem(y, x.item); })) list.splice(Math.min(Math.max(0, +x.index || 0), list.length), 0, copyOf(x.item));
+      } else if (item.kind === "question") {
+        var qj = x.jobId ? findJob(x.jobId) : null;
+        if (!qj || !x.q || !x.q.id || !clean(x.q.q)) return false;
+        if (!Array.isArray(qj.ownQs)) qj.ownQs = [];
+        if (!qj.ownQs.some(function (y) { return y.id === x.q.id; })) qj.ownQs.splice(Math.min(Math.max(0, +x.index || 0), qj.ownQs.length), 0, copyOf(x.q));
+        if (x.practice && typeof x.practice === "object" && !practiceOf(qj, x.q.id)) Object.assign(practiceOf(qj, x.q.id, true), copyOf(x.practice));
       } else if (item.kind === "chip") {
         if (!CHIP_WORDS[x.list] || !clean(x.value)) return false;
         if (data.profile[x.list].indexOf(x.value) < 0) data.profile[x.list].push(x.value);
@@ -799,7 +825,9 @@
       Help.INTERVIEW_STEPS.forEach(function (step, i) {
         html += '<label class="check"><input type="checkbox" data-prep="' + i + '"' + (j.prep[i] ? " checked" : "") + " /> " + esc(step) + "</label>";
       });
-      html += '<p class="small"><a href="' + esc(Help.VIDEOS[1].url) + '" target="_blank" rel="noopener noreferrer">Watch: ' + esc(Help.VIDEOS[1].name) + "</a></p></div>";
+      html += '<p class="small"><a href="' + esc(Help.VIDEOS[1].url) + '" target="_blank" rel="noopener noreferrer">Watch: ' + esc(Help.VIDEOS[1].name) + "</a></p>" +
+        '<button class="btn primary big" data-act="open-prep">Practice interview questions</button>' +
+        '<p class="faint" style="margin-bottom:0">' + esc(prepLine(j)) + "</p></div>";
     }
 
     if (isOpen(j)) {
@@ -841,8 +869,100 @@
     html += '<div class="row" style="margin-top:14px">' +
       '<button class="btn" data-act="edit-job">Edit</button>' +
       (letters.length ? '<button class="btn" data-act="open-letter" data-id="' + esc(letters[letters.length - 1].id) + '">Open my cover letter</button>' : '<button class="btn" data-act="letter-for-job">Write a cover letter</button>') +
+      (j.status === "interview" ? "" : '<button class="btn" data-act="open-prep">Interview practice</button>') +
       "</div>";
     html += '<div style="margin-top:24px"><button class="btn danger" data-act="delete-job">Delete this job</button></div>';
+    return html;
+  }
+
+  // ---- Interview practice (built-in questions, kept with the job) ----------------------------------------
+  /** What the person wrote for one question of one job. With make, it is started when it isn't there yet. */
+  function practiceOf(j, qid, make) {
+    if (!j.practice || typeof j.practice !== "object" || Array.isArray(j.practice)) j.practice = {};
+    var p = Object.prototype.hasOwnProperty.call(j.practice, qid) ? j.practice[qid] : null;
+    if (!p && make && qid !== "__proto__") p = j.practice[qid] = { answer: "", notes: "", tight: "", done: false, pick: false };
+    return p;
+  }
+  function prepQuestions(j) { return Help.interviewQuestions({ company: j.company, role: j.role, posting: j.posting, ownQs: j.ownQs }); }
+  function prepAnswerable(j) { var qs = prepQuestions(j); return qs.general.concat(qs.role, qs.own); }
+  function prepCount(j) {
+    var all = prepAnswerable(j);
+    return { all: all.length, done: all.filter(function (q) { var p = practiceOf(j, q.id); return !!(p && (p.done || clean(p.answer))); }).length };
+  }
+  function prepLine(j) {
+    var n = prepCount(j);
+    return n.done ? n.done + " of " + n.all + " questions practiced." : n.all + " questions for this job, built into the app. No internet needed.";
+  }
+  function findQuestion(j, qid) {
+    var all = prepAnswerable(j);
+    for (var i = 0; i < all.length; i++) if (all[i].id === qid) return { q: all[i], next: all[i + 1] || null, n: i + 1, of: all.length };
+    return null;
+  }
+  function isOwnQuestion(j, qid) { return (Array.isArray(j.ownQs) ? j.ownQs : []).some(function (o) { return o.id === qid; }); }
+
+  function viewPrep() {
+    var j = findJob(view.id);
+    if (!j) { view = { name: "jobs" }; return viewJobs() + footerLine(); }
+    var qs = prepQuestions(j), n = prepCount(j);
+    function line(q) {
+      var p = practiceOf(j, q.id);
+      var state = p && p.done ? "✓ Practiced" : p && clean(p.answer) ? "Answer saved" : "";
+      return '<button class="tap-line q-line' + (state ? " on" : "") + '" data-act="open-q" data-q="' + esc(q.id) + '"><span>' + esc(q.q) + "</span>" + (state ? '<span class="faint">' + state + "</span>" : "") + "</button>";
+    }
+    var html = backBtn("Back") + '<h1 style="margin-bottom:0">Interview practice</h1>' +
+      '<p class="soft" style="margin-top:2px">' + esc(j.role) + " • " + esc(j.company) + "</p>" +
+      "<p>Tap a question, write how you'd answer it, then check it and say it out loud." + (n.done ? " <b>" + n.done + " of " + n.all + " practiced.</b>" : "") + "</p>";
+    html += "<h2>Questions they may ask</h2>" + qs.general.map(line).join("");
+    html += "<h2>For this job</h2>";
+    if (qs.role.length) html += qs.role.map(line).join("");
+    else html += '<p class="soft">' + (clean(j.posting) ? "Nothing in the posting matched the built-in questions. The ones above still fit." : "Paste the job posting here to get questions that fit this job.") + "</p>";
+    html += '<div class="card"><label for="p-posting" style="margin-top:0">The job posting <span class="faint">(optional)</span></label>' +
+      '<textarea id="p-posting" data-j="posting" maxlength="6000" placeholder="Paste the posting, or a few lines from it">' + esc(j.posting || "") + "</textarea>" +
+      '<div class="row" style="margin-top:8px"><button class="btn" data-act="prep-refresh">Find questions for this posting</button></div>' +
+      '<p class="faint" style="margin-bottom:0">The posting stays on this phone. The app looks for words like nights, lifting or cash and adds the questions that fit.</p></div>';
+    html += "<h2>My own questions</h2>" + qs.own.map(line).join("") +
+      '<label for="p-own">A question you expect</label><div class="row"><input type="text" id="p-own" maxlength="300" style="flex:1;min-width:200px" placeholder="Like: Can you work Sundays?" />' +
+      '<button class="btn primary" data-act="own-add">Add</button></div>';
+    html += '<h2>Questions to ask them</h2><p class="soft" style="margin-top:0">Tick one or two to bring with you.</p>';
+    qs.ask.forEach(function (q) {
+      var p = practiceOf(j, q.id);
+      html += '<label class="check"><input type="checkbox" data-pick="' + esc(q.id) + '"' + (p && p.pick ? " checked" : "") + " /> " + esc(q.q) + "</label>";
+    });
+    html += '<p class="faint">These questions are built into the app. This screen works with no internet.</p>';
+    return html;
+  }
+
+  function viewPrepQ() {
+    var j = findJob(view.id);
+    var f = j ? findQuestion(j, view.q) : null;
+    if (!j) { view = { name: "jobs" }; return viewJobs() + footerLine(); }
+    if (!f) { view = { name: "prep", id: j.id }; return viewPrep(); }
+    var q = f.q, p = practiceOf(j, q.id) || {};
+    var html = backBtn("Questions") + '<p class="faint" style="margin:0">Question ' + f.n + " of " + f.of + "</p>" +
+      '<h1 style="margin-top:4px">' + esc(q.q) + "</h1>";
+    if (q.tip) html += '<div class="notice"><b>How to answer:</b> ' + esc(q.tip) + "</div>";
+    html += '<label for="p-answer">My answer</label>' +
+      '<textarea id="p-answer" data-pa="answer" maxlength="3000" style="min-height:180px" placeholder="Write it the way you\'d say it out loud">' + esc(p.answer || "") + "</textarea>" +
+      '<p class="faint">Saved on this phone as you type.</p>' +
+      '<div class="row"><button class="btn primary" data-act="check-answer">Check my answer</button></div>';
+    if (view.checked) {
+      var c = Help.checkAnswer(p.answer, q, j);
+      html += '<div class="card" id="p-check"><h3 style="margin-top:0">Quick check</h3>' +
+        (c.good.length ? "<p><b>What works</b></p><ul class=\"plain\">" + c.good.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" : "") +
+        (c.add.length ? "<p><b>What to add</b></p><ul class=\"plain\">" + c.add.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" : "<p>Nothing to add. Say it out loud a few times.</p>") +
+        '<p class="faint" style="margin-bottom:0">This check is done on your phone by simple rules. It isn\'t AI and nothing is sent.</p></div>';
+    }
+    if (q.about) {
+      html += '<h2>A tighter version <span class="faint">(optional)</span></h2><div class="card">' +
+        (p.tight ? '<p style="margin-top:0;white-space:pre-wrap" id="p-tight">' + esc(p.tight) + "</p>" : '<p class="small" style="margin-top:0">The writing helper can turn your answer into two or three clear sentences.</p>') +
+        '<div class="row">' + aiButton("tighten-answer", p.tight ? "Make a new one with AI" : "Tighten my answer with AI") + "</div>" +
+        '<p class="faint" style="margin-bottom:0">Sends this answer, the job title and the company to the writing helper. Never your name, phone, email or city. Uses AI blocks.</p>' +
+        flashHtml("ai-answer") + "</div>";
+    }
+    html += '<label for="p-notes">My notes</label><textarea id="p-notes" data-pa="notes" maxlength="2000" placeholder="What to remember, or how it went">' + esc(p.notes || "") + "</textarea>";
+    html += '<label class="check"><input type="checkbox" id="p-done"' + (p.done ? " checked" : "") + " /> I practiced this out loud</label>";
+    html += '<div style="margin-top:14px">' + (f.next ? '<button class="btn primary big" data-act="next-q" data-q="' + esc(f.next.id) + '">Next question</button>' : '<button class="btn primary big" data-act="back">Done</button>') + "</div>";
+    if (isOwnQuestion(j, q.id)) html += '<div style="margin-top:24px"><button class="btn danger" data-act="own-remove">Remove this question</button></div>';
     return html;
   }
 
@@ -1327,6 +1447,7 @@
 
   var CONSENT_TEXT = {
     polish: "the words in that box",
+    answer: "your practice answer, with the job title and the company,",
     letter: "the job title and company, the job posting if you paste one, and the work history, skills, school and certificates from your resume",
   };
 
@@ -1424,8 +1545,8 @@
       '<input type="file" id="f-import" accept="application/json,.json" style="display:none" /></div>';
 
     html += '<h2>Writing helper <span class="faint">(optional)</span></h2><div class="card">' +
-      '<p class="small" style="margin-top:0">Stuck on wording? The writing helper can polish what you wrote or draft a cover letter for one job posting. It only helps with job hunting. The rest of the app works with no internet.</p>' +
-      '<p class="small"><b>What\'s sent:</b> only when you tap a ✨ button, the words you chose to polish, or for a letter draft, the job title, the company, the posting if you paste it, and your work history, skills, school and certificates. Never your name, phone, email or city. It goes to the Victis server, which uses the Anthropic API. <b>What comes back:</b> the new wording, nothing else.</p>' +
+      '<p class="small" style="margin-top:0">Stuck on wording? The writing helper can polish what you wrote, draft a cover letter for one job posting, or tighten an interview practice answer. It only helps with job hunting. The rest of the app works with no internet.</p>' +
+      '<p class="small"><b>What\'s sent:</b> only when you tap a ✨ button, the words you chose to polish, or for a letter draft, the job title, the company, the posting if you paste it, and your work history, skills, school and certificates, or for an interview answer, that answer with the job title and the company. Never your name, phone, email or city. It goes to the Victis server, which uses the Anthropic API. <b>What comes back:</b> the new wording, nothing else.</p>' +
       (typeof s.balance === "number" ? "<p><b>" + esc(creditsText(s.balance)) + "</b></p>" : '<p class="soft small">No AI blocks added yet.</p>') +
       giftHtml() +
       '<label for="f-code">Add a block code</label>' +
@@ -1548,7 +1669,7 @@
       html += '<h2 style="margin-top:0">Here\'s a version</h2>' + (s.thanks ? '<div class="notice" role="status">' + esc(TEACH_THANKS) + "</div>" : "") +
         '<p class="faint">Check it says only true things about you, and change anything you like.</p>' +
         '<div class="card" style="white-space:pre-wrap">' + esc(s.text) + "</div>" +
-        '<div class="grid2"><button class="btn ghost" data-act="close-sheet">Keep mine</button><button class="btn primary" data-act="ai-use">Use this</button></div>';
+        '<div class="grid2"><button class="btn ghost" data-act="close-sheet">' + (s.job.task === "answer" ? "Don't save" : "Keep mine") + '</button><button class="btn primary" data-act="ai-use">' + (s.job.task === "answer" ? "Save this" : "Use this") + "</button></div>";
     } else if (s.kind === "posting") {
       html += '<h2 style="margin-top:0">Write it for this job</h2><p class="soft">Paste the job posting, or a few lines from it, so the letter speaks to what they want. You can leave it empty.</p>' +
         '<label for="ai-posting">Job posting <span class="faint">(optional)</span></label><textarea id="ai-posting" class="tall" style="min-height:200px"></textarea>' +
@@ -1582,6 +1703,8 @@
       case "jobs": html = viewJobs() + footerLine(); break;
       case "job": html = viewJob(); break;
       case "job-edit": html = viewJobEdit(); break;
+      case "prep": html = viewPrep(); break;
+      case "prep-q": html = viewPrepQ(); break;
       case "resume": html = viewResume(); break;
       case "section": html = viewSection(); break;
       case "preview": html = viewPreview(); break;
@@ -1629,6 +1752,12 @@
       if (item) { item[el.dataset.k] = el.value; saveSoon(); }
       return;
     }
+    if (el.dataset.pa !== undefined) {
+      var pj = view.name === "prep-q" ? findJob(view.id) : null;
+      var pp = pj ? practiceOf(pj, view.q, true) : null;
+      if (pp) { pp[el.dataset.pa] = el.value; pj.updated = Date.now(); saveSoon(); }
+      return;
+    }
     if (el.dataset.j !== undefined) {
       var j = findJob(view.id);
       if (j) { j[el.dataset.j] = el.value; j.updated = Date.now(); saveSoon(); }
@@ -1639,6 +1768,12 @@
     var el = e.target;
     if (el.id === "f-import" && el.files && el.files[0]) { importBackup(el.files[0]); el.value = ""; return; }
     if (el.id === "f-teach") { setTeach(el.checked); return; }
+    if (el.id === "p-done" || el.dataset.pick !== undefined) {
+      var qj = findJob(view.id);
+      var qp = qj ? practiceOf(qj, el.id === "p-done" ? view.q : el.dataset.pick, true) : null;
+      if (qp) { qp[el.id === "p-done" ? "done" : "pick"] = el.checked; qj.updated = Date.now(); save(); }
+      return;
+    }
     if (el.dataset.prep !== undefined) {
       var j = findJob(view.id);
       if (j) { j.prep[+el.dataset.prep] = el.checked; save(); }
@@ -1654,6 +1789,7 @@
     if (e.key !== "Enter") return;
     var el = e.target;
     if (el.id === "add-skills" || el.id === "add-certs") { e.preventDefault(); addChip(el.id.slice(4)); }
+    else if (el.id === "p-own") { e.preventDefault(); addOwnQuestion(); }
     else if (el.id === "f-code") { e.preventDefault(); redeem(el.value); }
   });
 
@@ -1665,6 +1801,18 @@
     render();
     var el = document.getElementById("add-" + list);
     if (el) { el.value = ""; el.focus(); }
+  }
+
+  function addOwnQuestion() {
+    var j = findJob(view.id);
+    var q = clean(val("p-own")).slice(0, 300);
+    if (!j) return;
+    if (!q) { toast("Type the question first."); return; }
+    if (!Array.isArray(j.ownQs)) j.ownQs = [];
+    j.ownQs.push({ id: "own-" + uid(), q: q });
+    j.updated = Date.now();
+    save();
+    render();
   }
 
   function confirmThen(title, text, yes, fn) {
@@ -1718,6 +1866,55 @@
             toast("Deleted");
           });
         });
+        break;
+      // Interview practice
+      case "open-prep": j = findJob(view.id); if (j) go({ name: "prep", id: j.id }); break;
+      case "open-q": save(); go({ name: "prep-q", id: view.id, q: el.dataset.q }); break;
+      case "next-q": save(); view = { name: "prep-q", id: view.id, q: el.dataset.q }; flash = null; render(); window.scrollTo(0, 0); break;
+      case "prep-refresh": save(); render(); toast("Questions updated"); break;
+      case "check-answer":
+        save();
+        view.checked = true;
+        render();
+        var chk = document.getElementById("p-check");
+        if (chk && chk.scrollIntoView) chk.scrollIntoView({ block: "nearest" });
+        break;
+      case "own-add": addOwnQuestion(); break;
+      case "own-remove":
+        (function () {
+          var pj = findJob(view.id), qid = view.q;
+          var o = pj && Array.isArray(pj.ownQs) ? pj.ownQs.filter(function (y) { return y.id === qid; })[0] : null;
+          if (!o) return;
+          confirmThen("Remove this question?", o.q + " Your answer and notes for it go with it. It stays in Recently deleted for 30 days.", "Remove", function () {
+            guardDelete("this question", "question", "Interview question: " + o.q, { jobId: pj.id, index: pj.ownQs.indexOf(o), q: copyOf(o), practice: copyOf(practiceOf(pj, qid)) }, "Remove").then(function (gd) {
+              if (!gd) return;
+              var x = findJob(pj.id), at = x && Array.isArray(x.ownQs) ? x.ownQs.indexOf(o) : -1;
+              if (at < 0) { unkeep(gd); render(); return; }
+              x.ownQs.splice(at, 1);
+              if (x.practice) delete x.practice[qid];
+              x.updated = Date.now();
+              save();
+              if (view.name === "prep-q" && view.q === qid) view = stack.pop() || { name: "prep", id: x.id };
+              render();
+              toast("Removed");
+            });
+          });
+        })();
+        break;
+      case "tighten-answer":
+        (function () {
+          var pj = findJob(view.id), f = pj ? findQuestion(pj, view.q) : null;
+          if (!f || !f.q.about) return;
+          var p = practiceOf(pj, f.q.id);
+          if (!p || Help.countWords(p.answer) < 8) { toast("Write your answer first, a few sentences."); return; }
+          save();
+          var jid = pj.id, qid = f.q.id;
+          // The brain's job.write takes resume wording only, so this uses its summary polish: two or three sentences
+          // about the kind of worker the person is. That is why only the "about you" questions offer it.
+          askAi({ act: act, task: "answer", place: "ai-answer", doneToast: "Saved under your answer",
+            input: { task: "polish", kind: "summary", role: clean(pj.role).slice(0, 120), company: clean(pj.company).slice(0, 120), text: clean(p.answer).slice(0, 3000) },
+            onDone: function (text) { var x = findJob(jid); if (x) { practiceOf(x, qid, true).tight = text; x.updated = Date.now(); save(); } } });
+        })();
         break;
       case "letter-for-job":
         j = findJob(view.id);
@@ -1898,10 +2095,11 @@
         else askAi(pending);
         break;
       case "ai-use":
+        var doneToast = sheet.job.doneToast || "Updated";
         sheet.job.onDone(sheet.text);
         sheet = null;
         render();
-        toast("Updated");
+        toast(doneToast);
         break;
       case "redeem": redeem(val("f-code")); break;
       case "refresh-balance":

@@ -5,6 +5,9 @@ work, on a phone with no computer and patchy data. It has two halves, both offli
 
 1. **A job tracker:** every application with its company, job title, date, a short status list (Applied, Heard back,
    Interview, Offer, No), who to talk to, a follow-up date shown in the app, an interview day and a get-ready list.
+   Each job has **Interview practice**: built-in questions picked on the phone from the job title and a pasted posting
+   (`interviewQuestions()` and `checkAnswer()` in `help.js`, no AI), the person's own questions, and their answers,
+   notes and ticks kept with the job (`practice`, `ownQs`, `posting`). The pasted posting never leaves the phone.
 2. **A resume and cover letter maker** for people with no word editor: fill simple forms once, tap to add starter
    lines for common jobs, pick one of three looks, and save a real PDF or Word file. Cover letters start from three
    starters and reuse the resume's details.
@@ -47,7 +50,9 @@ The optional writing helper is the only part that goes online, and only when the
 blocks. It calls `https://systems-api.victis.systems/api` (the Victis brain, feature `job.write`, Anthropic API):
 
 - **Sent:** the words the person chose to polish (summary, one job's lines, or a letter), or for a letter draft the job
-  title, company, the posting if pasted, and their work history, skills, school and certificates.
+  title, company, the posting if pasted, and their work history, skills, school and certificates, or for an interview
+  practice answer they ask it to tighten, that answer with the job title and company (sent as a summary polish, the
+  only kind of rewrite job.write has for it, so only the "about you" questions offer it).
 - **Never sent:** their name, phone, email, city, or the list of jobs they applied to. The app adds the name itself.
 - **Back:** the new wording only. The person picks "Use this" or "Keep mine".
 - **Help teach the Victis AI** (a switch in More, off by default, kept only on the phone as localStorage

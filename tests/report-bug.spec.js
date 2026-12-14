@@ -39,14 +39,14 @@ test('Report a bug in More sends online, waits offline, and sends by itself when
 
   // Online: one report, only what the screen shows.
   await dialog.getByLabel('What happened, and what did you expect?').fill('Tapped Save a backup and nothing happened at all.');
-  await expect(dialog.locator('.vrb-what')).toContainText('Version: 1.0.1');
+  await expect(dialog.locator('.vrb-what')).toContainText('Version: 1.1.0');
   await expect(dialog.locator('.vrb-what')).toContainText('Android 16');
   await dialog.getByRole('button', { name: 'Send' }).click();
   await expect(dialog.getByRole('status')).toHaveText('Thanks, it is sent.');
   expect(posts).toHaveLength(1);
   expect(posts[0].url).toBe(INTAKE);
   expect(posts[0].method).toBe('POST');
-  expect(posts[0].body).toEqual({ app: 'victis-job-hunt-life', version: '1.0.1', android: '16', description: 'Tapped Save a backup and nothing happened at all.' });
+  expect(posts[0].body).toEqual({ app: 'victis-job-hunt-life', version: '1.1.0', android: '16', description: 'Tapped Save a backup and nothing happened at all.' });
   expect(await page.evaluate(() => VictisReportBug.pendingCount())).toBe(0);
   // Back (the Android back button calls the page's own back) closes the screen and stays in More.
   expect(await page.evaluate(() => window.__jobHuntBack())).toBe(true);

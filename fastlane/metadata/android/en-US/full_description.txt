@@ -33,7 +33,7 @@ NON-FREE NETWORK
 
 The writing helper is optional and paid with AI blocks. It never runs until you tap a ✨ button. The app shows you what it will send before the first time.
 
-• What goes to the server: the words you chose to polish (your summary, one job's lines, or a letter). For a letter draft, the job title, the company, the job posting if you paste it, and your work history, skills, school and certificates. It never sends your name, phone, email, city or your list of jobs.
+• What goes to the server: the words you chose to polish (your summary, one job's lines, or a letter). For a letter draft, the job title, the company, the job posting if you paste it, and your work history, skills, school and certificates. For an interview practice answer you ask it to tighten, that answer with the job title and the company. It never sends your name, phone, email, city or your list of jobs.
 • Where it goes: the Victis server, which uses the Anthropic API to write the new wording.
 • What comes back: the new wording, and nothing else. You choose to use it or keep yours.
 • Why it's online: the brain behind it took 1.5 years to build, and keeping it on the server stops it being copied.

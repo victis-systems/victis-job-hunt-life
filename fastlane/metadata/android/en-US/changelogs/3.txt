@@ -1,0 +1,3 @@
+New: Interview practice on every job. Built-in questions that fit the job title, and the posting if you paste it. Write your answer, check it on your phone, add notes, tick what you practiced, and pick questions to ask them. Works offline.
+The writing helper can tighten an "about you" interview answer (optional, uses AI blocks).
+Fixed: the three resume looks are named Clear, Classic and Compact again.
